@@ -101,43 +101,95 @@ Every role can start now. **CP0 sync point:** contract 2 (C), contracts 3 and 4 
 are merged before anyone codes against each other. Until then A builds against the fixture, B against
 stubbed tool answers, C against its own tests.
 
+### The judges' four asks (every role)
+
+The shortlist feedback said: *show live Hindi/Tamil/Telugu code-switching and barge-in under noisy shop-counter
+conditions, with measured latency.* The architecture already supports all four; the tasks below turn each one
+into something owned and tested. Items marked **[J1]** to **[J4]** serve these asks:
+
+- **[J1] Code-switching:** Hindi, Tamil and Telugu, including a switch in the middle of a sentence or between customers.
+- **[J2] Barge-in:** the shopkeeper cuts the agent off and it stops at once, without being cut off by background talk.
+- **[J3] Noisy counter:** everything above still works with real shop noise; unclear speech is asked again, never guessed.
+- **[J4] Measured latency:** reply time for every turn, on screen and summarised (median and worst) for the video.
+
+Shared test script: `context/test-scenarios.md` (owner A, B and C add their cases by PR). 10–15 fixed scenarios,
+each run **quiet and with shop noise played from a speaker**, by everyone, every build day. The pass marks below are
+targets proposed for the team to confirm in the handoff Decisions table.
+
 ### A: App & Call (`app/`), Dhruv
 - [ ] LiveKit Cloud project; keys in Secret Manager / `.env` (never in the app)
 - [ ] Short-lived room token endpoint (where it lives: open question Q2)
-- [ ] Join the room, mic on, echo and noise removal on (`livekit_client`)
+- [ ] Join the room, mic on, echo cancellation and noise suppression switched on in `livekit_client` audio capture **[J2][J3]**
 - [ ] Event replay mode: plays `contracts/fixtures/agent-events.sample.jsonl` so every screen is built before the worker exists
 - [ ] Screen list: each screen names the contract-1 event or Ledger API call behind it; nothing else is built
-- [ ] Language picker (S31) and role picker; passed per contract 3
+- [ ] Language picker (S31) and role picker; passed per contract 3. The pick is only the agent's starting language: the
+      app must not block or reset when the shopkeeper switches language mid-conversation **[J1]**
+- [ ] Transcript shows Devanagari, Tamil and Telugu script and mixed lines correctly (font check on a real phone) **[J1]**
+- [ ] Barge-in on screen: on `interrupted`, stop the speaking state at once and mark the last agent line as cut off **[J2]**
+- [ ] Reply time on screen for every turn from `turn.latency_ms`, plus each tool's `ms` in the action log **[J4]**
+- [ ] Unclear speech (screen S15): agree with B how the app knows the agent is re-asking; if it needs its own state,
+      propose an additive contract-1 change (rule 7). No screen state without an event **[J3]**
 - [ ] Owner phone: receives the push, Approve / Reject per contract 4
 - [ ] Read-only screens (dues, stock, bill) from Ledger API read endpoints
-- [ ] Demo video, 1–2 min: code-switching, barge-in, noisy counter, reply time on screen
-- **Done when:** `make app-test` is green, and on a real Android phone the app completes the sample sale
-  against the real worker, showing every event type in the fixture.
+- [ ] `context/test-scenarios.md`: first draft of the scenario list (languages, barge-in, noise, approval, undo) **[J1–J4]**
+- [ ] Shop-noise audio for testing and the video (a real counter recording or a noise track played from a speaker) **[J3]**
+- [ ] Demo video, 1–2 min, recorded live, not staged: a sale in Hindi, a switch to Tamil or Telugu, a barge-in during
+      the read-back, shop noise playing throughout, reply times visible on screen **[J1–J4]**
+- **Done when:** `make app-test` is green, and on a real Android phone the app completes the sample sale against the
+  real worker, showing every event type in the fixture, and every scenario in `context/test-scenarios.md` passes
+  on screen, quiet and with noise.
 
 ### B: Agent worker (`agent/`), Niranjan
 - [ ] Gemini 3.8 Live on Agent Platform with the VM's service account (`vertexai=True`)
 - [ ] Prompt: languages, one question per missing detail, read-back, never compute a number
+- [ ] Prompt for code-switching: answer in the language the shopkeeper is speaking now, follow a switch mid-sentence
+      or between customers, keep numbers and product names exact whatever the language **[J1]**
+- [ ] Check customer and product names heard in Tamil and Telugu reach the lookup tools in a form the seed aliases
+      match (with C) **[J1]**
 - [ ] Tool wrappers (`@function_tool`) calling the Ledger API per contract 2; `update_draft` in memory
-- [ ] Every contract-1 event through `EventEmitter`, including `latency_ms` (end of user speech → first agent audio)
-- [ ] Barge-in: `interrupted` at once; a cancelled `commit` is never run
+- [ ] Every contract-1 event through `EventEmitter`
+- [ ] Barge-in: `interrupted` at once; playback stops; a cancelled `commit` is never run **[J2]**
+- [ ] False interruptions: background talk or noise must not cut the agent off; handle LiveKit's false-interruption
+      event and tune Gemini's start-of-speech sensitivity (`realtime_input_config`) **[J2][J3]**
+- [ ] Pause detection (D18): tune Gemini's end-of-speech sensitivity and silence length with shop noise playing, so
+      the shopkeeper isn't cut off mid-sentence **[J3]**
+- [ ] Unclear speech: when Gemini isn't sure what it heard (noise, half a word), it asks again and never guesses a
+      customer, item, quantity or amount; agree with A how the app shows it **[J3]**
+- [ ] Server-side noise removal: check whether LiveKit's noise cancellation for agents helps Gemini's audio, and its
+      cost, then propose it in the Decisions table or drop it **[J3]**
+- [ ] Latency: confirm on day 1 where "end of user speech" comes from when Gemini does the pause detection, then send
+      `latency_ms` (end of user speech → first agent audio) on every `agent_started` **[J4]**
+- [ ] Record every session's events to `recordings/<session_id>.jsonl` (gitignored), so any run can be checked with
+      `contracts/check_events.py` and summarised **[J4]**
+- [ ] Latency summary script: from the recordings, median and worst `latency_ms` and tool `ms` per scenario, quiet vs
+      noisy, for the video and submission **[J4]**
 - [ ] D19: context compression + session resumption after GoAway; `resync` after every reconnect
 - [ ] Approval wait per contract 4
 - [ ] Deploy on the Compute Engine VM
-- [ ] Measure: first-audio latency, blocking tools on Agent Platform, VAD pause with counter noise, Hindi/Tamil/Telugu code-switching
+- [ ] Day-1 measurements: first-audio latency, blocking tools on Agent Platform, VAD with counter noise,
+      Hindi/Tamil/Telugu switching **[J1–J4]**
 - **Done when:** `make agent-test` is green, `python -m vv_agent.worker console` completes the sample sale against
-  the Ledger API, and a recording of its events passes `python3 contracts/check_events.py <recording.jsonl>`.
+  the Ledger API, a recording of its events passes `python3 contracts/check_events.py <recording.jsonl>`, and the
+  latency summary covers every scenario in `context/test-scenarios.md`, quiet and noisy.
 
 ### C: Ledger API (`backend/`), Khushbu
 - [ ] Contract 2: request/response models for every tool (gate CP0)
 - [ ] Contract 5: demo shop seed
+- [ ] Seed aliases in every demo language: each customer and product has its Hindi, Tamil and Telugu spoken forms and
+      common English or romanised spellings (e.g. "Parle-G", "parle ji") **[J1]**
+- [ ] Lookups match spoken names tolerantly (case, spacing, small spelling differences) and return several matches
+      when unsure, so the agent asks instead of guessing **[J1][J3]**
 - [ ] Cloud SQL schema: append-only master transactions, derived stock and credit ledgers, reversal entries for undo
 - [ ] Exact maths with `app/money.py` (Decimal, half-up to paise)
 - [ ] Rules: credit limit, low stock (warn then allow), likely duplicate (ask before saving), unusual rate, unknown customer
+- [ ] Tool response time: every tool answers fast enough not to add a noticeable delay to the agent's reply; log each
+      request's time so B's latency summary can separate tool time from Gemini time **[J4]**
 - [ ] Approvals + FCM push to the owner device (contract 4)
 - [ ] Read endpoints for the app's screens
-- [ ] Deploy to Cloud Run
+- [ ] Deploy to Cloud Run (keep one instance warm during testing and the video, so a cold start never shows up as latency) **[J4]**
 - **Done when:** `make backend-test` is green, `curl -X POST $LEDGER_API_URL/tools/calculate_total` with the
-  seed's sample sale returns the exact total, and the Cloud Run `/health` returns `{"status": "ok"}`.
+  seed's sample sale returns the exact total, `lookup_customer` and `lookup_product` find every seed alias in all
+  three languages, and the Cloud Run `/health` returns `{"status": "ok"}`.
 
 ## Working rules
 

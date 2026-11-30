@@ -90,6 +90,12 @@ Stop the Compute Engine VM when nobody is testing. Create no resource that isn't
 - **Q8 (Dhruv):** LiveKit keys, VM service account, Secret Manager set up; who gets which IAM role (Editor, no billing role).
 - **Q9 (team):** region `asia-south1` for Agent Platform and Cloud Run: proposed, not confirmed.
 - **Q10 (team):** prototype-stage judging criteria: check the hackathon page and update `README.md`.
+- **Q11 (Dhruv, urgent):** who on the team can speak Tamil and Telugu for testing and the demo video? If nobody,
+  decide: a friend records lines for us, or the demo shows Hindi plus one other language done well (judges' ask J1).
+- **Q12 (team):** pass marks for the judges' asks (`AGENTS.md`, J1–J4): proposed targets are the right customer and
+  total in every language, the agent stops within about half a second of a barge-in, no false interruptions from
+  background talk in the noisy runs, and latency reported as median and worst per scenario. Confirm or change, then
+  log them in the Decisions table.
 
 ## Log (append newest at the bottom)
 
@@ -97,4 +103,5 @@ Stop the Compute Engine VM when nobody is testing. Create no resource that isn't
 [YYYY-MM-DD HH:MM] <name> (<role>): done: ... | next: ... | blocked on: ...
 [2026-12-01 01:37] Dhruvk2004 (A): done: repo bootstrap (app/agent/backend/contracts, make smoke green), AGENTS.md, handoff, README, contract 1 fixed (D23) | next: share repo with Niranjan + Khushbu, CP0 | blocked on: teammates' GitHub handles
 [2026-12-01 02:05] Dhruvk2004 (A): done: architecture + voice-turn pages added under context/architecture/ (.md to read, .html with diagrams) | next: share repo with Niranjan + Khushbu | blocked on: teammates' GitHub handles
+[2026-12-01 02:38] Dhruvk2004 (A): done: AGENTS.md role tasks now cover the judges' four asks (J1 code-switching, J2 barge-in, J3 noisy counter, J4 latency) | next: test-scenarios.md, answer Q11 | blocked on: Q11 (Tamil/Telugu speakers)
 ```
