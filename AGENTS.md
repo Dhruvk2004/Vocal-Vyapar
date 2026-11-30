@@ -4,6 +4,8 @@
 > **Project (locked):** *Vocal Vyapar*, a voice ledger and billing agent for small grocery shops, team
 > **Net-Workers**, Build with Google Gemini hackathon, PS 02 (Voice-Driven Agentic Workflow Automation).
 > Shortlisted for the prototype stage. Background, decisions and the live log: `context/handoff.md`.
+> How the system works, every decision with its reasons: `context/architecture/architecture.md` and
+> `context/architecture/voice-turn.md`.
 
 ## The one-paragraph pitch
 
@@ -160,6 +162,8 @@ stubbed tool answers, C against its own tests.
 
 - Stay inside your role's folder unless the task says otherwise.
 - Read `context/handoff.md` before acting. It holds the current decisions, open questions and log.
+- Read `context/architecture/architecture.md` and `context/architecture/voice-turn.md` for how the system works.
+  If they disagree with `AGENTS.md` or `contracts/`, those two win; raise it in the handoff Open questions.
 - Code against `contracts/`, never against another role's code.
 - Run `make smoke` before proposing a commit.
 - Never let a model produce a price, total, balance or ledger entry, and never "fix" one by asking a model.

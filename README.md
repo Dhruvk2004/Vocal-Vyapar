@@ -45,7 +45,7 @@ app/        # A, Dhruv: Flutter counter app (LiveKit call, screens driven by con
 agent/      # B, Niranjan: LiveKit Agents worker (Gemini 3.8 Live, tools, events)
 backend/    # C, Khushbu: Ledger API (FastAPI, Cloud SQL, rules, approvals, FCM)
 contracts/  # shared: agent-events (fixed), schema, sample recording, checker; seed (planned)
-context/    # shared: handoff.md (decisions, open questions, log)
+context/    # shared: handoff.md (decisions, open questions, log); architecture/ (system and voice-turn design)
 ```
 
 ## Quickstart

@@ -19,9 +19,14 @@
   before saving, owner push approval and the realistic ~$98/month cost. **For the prototype they want to see live
   Hindi/Tamil/Telugu code-switching and barge-in under noisy shop-counter conditions, with measured latency.**
   The demo video is built around exactly that.
-- **Design references (team):** architecture https://claude.ai/artifact/183Jn4wuyrR55W6TAWPB5G ·
-  voice turn in detail https://claude.ai/artifact/AruZhxJHemi3FocwUkFaHz · UI screens (style A "Saaf Card")
-  https://claude.ai/artifact/MevcRBCaCPGG7t6L4zK1RX
+- **Architecture (read these before building):**
+  - `context/architecture/architecture.md`: the whole system, the nine steps, every decision card (D1–D23) with
+    why / other options / push back if, the technology list, and the fixed worker → app messages.
+  - `context/architecture/voice-turn.md`: one voice turn at API level: the five parts, what travels on each wire,
+    one sale message by message, the rules that follow (blocking tools, save only after "haan", session limits).
+  - The `.html` copies next to them have the diagrams (open in a browser). Live pages, the source of truth:
+    architecture https://claude.ai/artifact/183Jn4wuyrR55W6TAWPB5G · voice turn https://claude.ai/artifact/AruZhxJHemi3FocwUkFaHz
+  - UI screens (style A "Saaf Card"): https://claude.ai/artifact/MevcRBCaCPGG7t6L4zK1RX
 
 ## Async workstreams (no one waits on anyone)
 
@@ -91,4 +96,5 @@ Stop the Compute Engine VM when nobody is testing. Create no resource that isn't
 ```
 [YYYY-MM-DD HH:MM] <name> (<role>): done: ... | next: ... | blocked on: ...
 [2026-12-01 01:37] Dhruvk2004 (A): done: repo bootstrap (app/agent/backend/contracts, make smoke green), AGENTS.md, handoff, README, contract 1 fixed (D23) | next: share repo with Niranjan + Khushbu, CP0 | blocked on: teammates' GitHub handles
+[2026-12-01 02:05] Dhruvk2004 (A): done: architecture + voice-turn pages added under context/architecture/ (.md to read, .html with diagrams) | next: share repo with Niranjan + Khushbu | blocked on: teammates' GitHub handles
 ```
