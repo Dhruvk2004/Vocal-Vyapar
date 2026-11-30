@@ -1,0 +1,19 @@
+# Secrets: never commit (AGENTS.md, rule 5)
+.env
+*.key
+*service-account*.json
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Local recordings and generated data
+data/
+recordings/
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/

@@ -1,0 +1,7 @@
+# Ledger API runtime (owner: Khushbu). Cloud Run installs only this file.
+fastapi>=0.165,<1
+uvicorn[standard]>=0.30
+pydantic>=2.7,<3
+pydantic-settings>=2.3
+sqlalchemy>=2.0,<3
+psycopg[binary]>=3.2

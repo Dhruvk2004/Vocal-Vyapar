@@ -1,0 +1,141 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Dhruvk2004/Vocal-Vyapar/contracts/agent-events.schema.json",
+  "title": "Vocal Vyapar agent event v1 (agent worker -> app, LiveKit topic agent-events)",
+  "type": "object",
+  "required": ["v", "type", "seq", "ts", "session_id", "turn_id", "data"],
+  "additionalProperties": false,
+  "properties": {
+    "v": {"const": 1},
+    "type": {"enum": ["session", "transcript", "turn", "tool", "draft", "readback", "saved", "approval", "interrupted", "undone", "error"]},
+    "seq": {"type": "integer", "minimum": 1},
+    "ts": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$"},
+    "session_id": {"type": "string", "minLength": 1},
+    "turn_id": {"type": ["string", "null"]},
+    "data": {"type": ["object", "null"]}
+  },
+  "$defs": {
+    "money": {"type": "string", "pattern": "^-?\\d+\\.\\d{2}$"},
+    "moneyOrNull": {"anyOf": [{"$ref": "#/$defs/money"}, {"type": "null"}]},
+    "payment": {"enum": ["cash", "credit", null]},
+    "draft": {
+      "type": "object",
+      "required": ["draft_id", "intent", "customer", "items", "total", "payment", "missing", "status"],
+      "properties": {
+        "draft_id": {"type": "string"},
+        "intent": {"enum": ["sale", "payment", "restock", null]},
+        "customer": {
+          "anyOf": [
+            {"type": "null"},
+            {"type": "object", "required": ["id", "name"], "properties": {"id": {"type": "string"}, "name": {"type": "string"}}}
+          ]
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["product_id", "name", "qty", "unit_price", "line_total"],
+            "properties": {
+              "product_id": {"type": ["string", "null"]},
+              "name": {"type": "string"},
+              "qty": {"type": ["integer", "null"], "minimum": 1},
+              "unit_price": {"$ref": "#/$defs/moneyOrNull"},
+              "line_total": {"$ref": "#/$defs/moneyOrNull"}
+            }
+          }
+        },
+        "total": {"$ref": "#/$defs/moneyOrNull"},
+        "payment": {"$ref": "#/$defs/payment"},
+        "missing": {"type": "array", "items": {"type": "string"}},
+        "status": {"enum": ["filling", "ready_for_readback", "awaiting_approval", "saved", "discarded"]}
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"type": {"const": "session"}}},
+      "then": {"properties": {"turn_id": {"type": "null"}, "data": {
+        "type": "object", "required": ["state", "role", "language"],
+        "properties": {
+          "state": {"enum": ["ready", "reconnecting", "ended"]},
+          "role": {"enum": ["owner", "helper"]},
+          "language": {"enum": ["hi", "ta", "te", "en"]}
+        }}}}
+    },
+    {
+      "if": {"properties": {"type": {"const": "transcript"}}},
+      "then": {"properties": {"data": {
+        "type": "object", "required": ["speaker", "text", "final"],
+        "properties": {"speaker": {"enum": ["user", "agent"]}, "text": {"type": "string"}, "final": {"type": "boolean"}}}}}
+    },
+    {
+      "if": {"properties": {"type": {"const": "turn"}}},
+      "then": {"properties": {"data": {
+        "type": "object", "required": ["phase"],
+        "properties": {
+          "phase": {"enum": ["user_started", "user_ended", "agent_started", "agent_ended"]},
+          "latency_ms": {"type": "integer", "minimum": 0}
+        }}}}
+    },
+    {
+      "if": {"properties": {"type": {"const": "tool"}}},
+      "then": {"properties": {"data": {
+        "type": "object", "required": ["call_id", "name", "status"],
+        "properties": {
+          "call_id": {"type": "string"},
+          "name": {"type": "string"},
+          "status": {"enum": ["started", "finished", "failed", "cancelled"]},
+          "args": {"type": "object"},
+          "result_summary": {"type": "string"},
+          "ms": {"type": "integer", "minimum": 0},
+          "error": {"type": "string"}
+        }}}}
+    },
+    {
+      "if": {"properties": {"type": {"const": "draft"}}},
+      "then": {"properties": {"data": {"anyOf": [{"type": "null"}, {"$ref": "#/$defs/draft"}]}}}
+    },
+    {
+      "if": {"properties": {"type": {"const": "readback"}}},
+      "then": {"properties": {"data": {
+        "type": "object", "required": ["draft_id", "text", "total", "payment"],
+        "properties": {"draft_id": {"type": "string"}, "text": {"type": "string"}, "total": {"$ref": "#/$defs/money"}, "payment": {"enum": ["cash", "credit"]}}}}}
+    },
+    {
+      "if": {"properties": {"type": {"const": "saved"}}},
+      "then": {"properties": {"data": {
+        "type": "object", "required": ["draft_id", "txn_id", "total", "payment", "warnings"],
+        "properties": {
+          "draft_id": {"type": "string"}, "txn_id": {"type": "string"}, "total": {"$ref": "#/$defs/money"},
+          "payment": {"enum": ["cash", "credit"]}, "customer_balance": {"$ref": "#/$defs/money"},
+          "warnings": {"type": "array", "items": {"type": "string"}}
+        }}}}
+    },
+    {
+      "if": {"properties": {"type": {"const": "approval"}}},
+      "then": {"properties": {"data": {
+        "type": "object", "required": ["approval_id", "draft_id", "status", "reason"],
+        "properties": {
+          "approval_id": {"type": "string"}, "draft_id": {"type": "string"},
+          "status": {"enum": ["pending", "approved", "rejected", "expired"]},
+          "reason": {"enum": ["credit_over_limit", "unusual_rate", "unknown_customer"]}
+        }}}}
+    },
+    {
+      "if": {"properties": {"type": {"const": "interrupted"}}},
+      "then": {"properties": {"data": {"type": "object", "maxProperties": 0}}}
+    },
+    {
+      "if": {"properties": {"type": {"const": "undone"}}},
+      "then": {"properties": {"data": {
+        "type": "object", "required": ["txn_id", "total"],
+        "properties": {"txn_id": {"type": "string"}, "total": {"$ref": "#/$defs/money"}}}}}
+    },
+    {
+      "if": {"properties": {"type": {"const": "error"}}},
+      "then": {"properties": {"data": {
+        "type": "object", "required": ["code", "message", "recoverable"],
+        "properties": {"code": {"type": "string"}, "message": {"type": "string"}, "recoverable": {"type": "boolean"}}}}}
+    }
+  ]
+}
