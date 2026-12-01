@@ -2,6 +2,10 @@
 .env
 *.key
 *service-account*.json
+# Firebase app config: shared privately, not in git (G14)
+google-services.json
+GoogleService-Info.plist
+firebase_options.dart
 
 # Python
 .venv/
