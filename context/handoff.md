@@ -77,6 +77,7 @@ Stop the Compute Engine VM when nobody is testing. Create no resource that isn't
 | 2026-12-01 | Work split: A app & call (Dhruv), B agent worker (Niranjan), C Ledger API (Khushbu) | Dhruv | Least dependence between people |
 | 2026-12-01 | **D23: worker → app event contract v1 fixed** (`contracts/agent-events.md`): LiveKit data topic `agent-events`, 11 event types, full draft snapshots, `seq` ordering, resync on reconnect | Dhruv | App and worker can't drift; every screen state has an event behind it |
 | 2026-12-01 | Repo workflow copied from the Innodata team: AGENTS.md + context/handoff.md + README.md, small PRs merged one by one | Dhruv | Worked well there |
+| 2026-12-01 | **D21 updated: shop code for helpers.** A helper joins by entering the shop code the owner shares; the Ledger API checks it and returns the shop id, which goes in the join details (contract 3). Still no sign-in (no password or OTP); the owner sees the code in the app | Dhruv | A helper joins a real shop, not just a role picked on the device |
 
 ## Open questions
 
@@ -96,6 +97,10 @@ Stop the Compute Engine VM when nobody is testing. Create no resource that isn't
   total in every language, the agent stops within about half a second of a barge-in, no false interruptions from
   background talk in the noisy runs, and latency reported as median and worst per scenario. Confirm or change, then
   log them in the Decisions table.
+- **Q13 (Khushbu with Dhruv, CP0):** shop code (D21 update): a code on the shop in the database design, a "check code
+  → shop id + shop name" endpoint in contract 2 with a limit on wrong attempts, and the code in the seed (contract 5).
+  Still open: does the owner need anything to claim the owner role, or does the demo owner just pick Owner for the
+  seeded shop?
 
 ## Log (append newest at the bottom)
 
@@ -104,4 +109,5 @@ Stop the Compute Engine VM when nobody is testing. Create no resource that isn't
 [2026-12-01 01:37] Dhruvk2004 (A): done: repo bootstrap (app/agent/backend/contracts, make smoke green), AGENTS.md, handoff, README, contract 1 fixed (D23) | next: share repo with Niranjan + Khushbu, CP0 | blocked on: teammates' GitHub handles
 [2026-12-01 02:05] Dhruvk2004 (A): done: architecture + voice-turn pages added under context/architecture/ (.md to read, .html with diagrams) | next: share repo with Niranjan + Khushbu | blocked on: teammates' GitHub handles
 [2026-12-01 02:38] Dhruvk2004 (A): done: AGENTS.md role tasks now cover the judges' four asks (J1 code-switching, J2 barge-in, J3 noisy counter, J4 latency) | next: test-scenarios.md, answer Q11 | blocked on: Q11 (Tamil/Telugu speakers)
+[2026-12-01 16:25] Dhruvk2004 (A): done: D21 updated, helpers join with the owner's shop code (Decisions table, Q13, AGENTS.md) | next: P0 of the app plan | blocked on: Q13 (Khushbu: shop code in the database design and contract 2)
 ```

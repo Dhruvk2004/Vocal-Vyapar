@@ -50,7 +50,7 @@ Decided by Dhruv or the team, 24 Nov to 1 Dec (full reasons in `context/handoff.
 | Owner approval | Helper's rule break → sale held pending → FCM push in the owner's app with Approve / Reject (D6, D6b) | PS 02 asks for a human in the loop |
 | Languages | Hindi, Hinglish, Tamil/Tanglish, Telugu, English; picked once in the app and passed to the agent (D8) | PS 02 + judges' feedback |
 | Bill | Shown in the app only: this sale plus the customer's total dues. No UPI QR, no WhatsApp in the demo (D9) | Scope |
-| Sign-in | None for the demo: role (owner / helper) picked on the device, one demo shop (D21) | Demo of the system, not account plumbing |
+| Sign-in | None for the demo: role (owner / helper) picked on the device, one demo shop; a helper joins by entering the shop code the owner shares, checked by the Ledger API (D21, updated 1 Dec) | Demo of the system, not account plumbing; a helper still joins a real shop |
 | App text | All app strings in English; only spoken words are in the shopkeeper's language | Decided 25 Nov |
 | App framework | Flutter, Android first (D4) | Dhruv's stack; LiveKit Flutter SDK |
 | Worker → app events | Contract 1 below, fixed v1 (D23) | App and worker can't drift |
@@ -81,7 +81,8 @@ Decided by Dhruv or the team, 24 Nov to 1 Dec (full reasons in `context/handoff.
 
 ### 3. Join details (A → B): **OPEN, owner A, approver B**
 
-What the app passes when it joins so the worker knows **role**, **language** (screen S31) and **shop id**,
+What the app passes when it joins so the worker knows **role**, **language** (screen S31) and **shop id** (for a helper, the
+shop id returned by the shop-code check),
 how it travels (token / participant attributes), and how the worker is dispatched to the room.
 
 ### 4. Approval loop (C ↔ B ↔ A): **OPEN, owner C, approvers A and B**
@@ -180,6 +181,8 @@ targets proposed for the team to confirm in the handoff Decisions table.
 - [ ] Lookups match spoken names tolerantly (case, spacing, small spelling differences) and return several matches
       when unsure, so the agent asks instead of guessing **[J1][J3]**
 - [ ] Cloud SQL schema: append-only master transactions, derived stock and credit ledgers, reversal entries for undo
+- [ ] Shop code (D21 update, Q13): a code on the shop, a "check code → shop id + shop name" endpoint with a limit on
+      wrong attempts, and the code in the seed
 - [ ] Exact maths with `app/money.py` (Decimal, half-up to paise)
 - [ ] Rules: credit limit, low stock (warn then allow), likely duplicate (ask before saving), unusual rate, unknown customer
 - [ ] Tool response time: every tool answers fast enough not to add a noticeable delay to the agent's reply; log each
