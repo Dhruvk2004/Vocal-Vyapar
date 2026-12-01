@@ -61,7 +61,7 @@ Check any recorded file: `python3 contracts/check_events.py <file.jsonl>`.
 {
   "draft_id": "d-0002",
   "intent": "sale",
-  "customer": {"id": "c-meena", "name": "Meena didi"},
+  "customer": {"id": "c-meena", "name": "Meena didi", "due": "550.00", "credit_limit": "600.00"},
   "items": [
     {"product_id": "p-water-1l", "name": "Water bottle", "qty": 2, "unit_price": "20.00", "line_total": "40.00"},
     {"product_id": "p-parleg", "name": "Parle-G", "qty": 5, "unit_price": "10.00", "line_total": "50.00"}
@@ -76,7 +76,7 @@ Check any recorded file: `python3 contracts/check_events.py <file.jsonl>`.
 | Field | Values |
 |---|---|
 | `intent` | `"sale"`, `"payment"`, `"restock"` or `null` (not known yet) |
-| `customer` | `{id, name}` or `null` |
+| `customer` | `{id, name, due?, credit_limit?, is_new?}` or `null`. `due` and `credit_limit` are decimal strings copied from `lookup_customer` (what the customer owes **before** this sale, and their limit); the app shows them as they are and never works out "due after this sale" (that comes in `saved.customer_balance`). `is_new: true` when the customer was added in this sale with `add_customer` (R17). All three added 2 Dec 2026, additive (rule 7). |
 | `items[]` | `qty` is an int; `unit_price` / `line_total` decimal strings or `null` until the Ledger API priced them |
 | `total` | decimal string from `calculate_total`, or `null` |
 | `payment` | `"cash"`, `"credit"` or `null` |

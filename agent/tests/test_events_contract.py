@@ -11,7 +11,7 @@ from check_events import VALIDATOR, check_file  # noqa: E402
 from vv_agent.events import EventEmitter  # noqa: E402
 
 DRAFT = {
-    "draft_id": "d-1", "intent": "sale", "customer": {"id": "c-1", "name": "Meena didi"},
+    "draft_id": "d-1", "intent": "sale", "customer": {"id": "c-1", "name": "Meena didi", "due": "550.00", "credit_limit": "600.00"},
     "items": [{"product_id": "p-1", "name": "Parle-G", "qty": 5, "unit_price": "10.00", "line_total": "50.00"}],
     "total": "50.00", "payment": "cash", "missing": [], "status": "ready_for_readback",
 }

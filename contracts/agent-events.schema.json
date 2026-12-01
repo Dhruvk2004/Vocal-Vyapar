@@ -27,7 +27,11 @@
         "customer": {
           "anyOf": [
             {"type": "null"},
-            {"type": "object", "required": ["id", "name"], "properties": {"id": {"type": "string"}, "name": {"type": "string"}}}
+            {"type": "object", "required": ["id", "name"], "properties": {
+              "id": {"type": "string"}, "name": {"type": "string"},
+              "due": {"$ref": "#/$defs/money"}, "credit_limit": {"$ref": "#/$defs/money"},
+              "is_new": {"type": "boolean"}
+            }}
           ]
         },
         "items": {

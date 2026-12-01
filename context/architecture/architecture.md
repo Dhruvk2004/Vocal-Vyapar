@@ -2,6 +2,15 @@
 
 Build with Gemini · PS 02 · Team Net-Workers
 
+> **Updates since this page (2 Dec 2026). Where they disagree, these win:**
+> - **Sign-in (D24)** replaces D21's "no sign-in": Firebase Auth, one role in one shop per account; helpers join with the owner's shop code.
+> - **Token route (D25)** is in the Ledger API; join details, room and agent dispatch are in `AGENTS.md` contract 3.
+> - **No Quick Cash (R13)** replaces D13b: every sale is spoken. Ignore the one-tap sale and quick-sale button below.
+> - **Region (R14):** everything in `asia-south1` (Mumbai).
+> - **New customers (R17)** can be added by voice with `add_customer`; a helper's credit to one goes to the owner.
+> - All of R1–R20: `context/handoff.md`, Decisions table.
+
+
 # Vocal Vyapar: one spoken sale, from the counter to the ledger
 
 This is the system as Dhruv and the team have decided it so far. Solid boxes are decided; grey dashed boxes are

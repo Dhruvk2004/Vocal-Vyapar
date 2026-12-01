@@ -46,7 +46,8 @@ class AgentEvent {
     final typeName = json['type'] as String;
     final type = AgentEventType.values.firstWhere(
       (t) => t.name == typeName,
-      orElse: () => throw FormatException('Unknown agent event type: $typeName'),
+      orElse: () =>
+          throw FormatException('Unknown agent event type: $typeName'),
     );
     return AgentEvent(
       v: 1,
@@ -59,8 +60,9 @@ class AgentEvent {
     );
   }
 
-  factory AgentEvent.fromPayload(List<int> utf8Bytes) =>
-      AgentEvent.fromJson(jsonDecode(utf8.decode(utf8Bytes)) as Map<String, dynamic>);
+  factory AgentEvent.fromPayload(List<int> utf8Bytes) => AgentEvent.fromJson(
+    jsonDecode(utf8.decode(utf8Bytes)) as Map<String, dynamic>,
+  );
 }
 
 /// Contract 1, section 2: apply an event only if its seq is higher than the last one applied
@@ -83,6 +85,9 @@ class DraftSnapshot {
     required this.draftId,
     required this.intent,
     required this.customerName,
+    this.customerDue,
+    this.customerCreditLimit,
+    this.customerIsNew = false,
     required this.items,
     required this.total,
     required this.payment,
@@ -93,28 +98,48 @@ class DraftSnapshot {
   final String draftId;
   final String? intent;
   final String? customerName;
+
+  /// What the customer owed before this sale, as sent (decimal string). Display only.
+  final String? customerDue;
+
+  /// The customer's credit limit, as sent (decimal string). Display only.
+  final String? customerCreditLimit;
+
+  /// True when the agent added this customer during this sale (R17).
+  final bool customerIsNew;
   final List<DraftItem> items;
   final String? total;
   final String? payment;
   final List<String> missing;
   final String status;
 
-  factory DraftSnapshot.fromJson(Map<String, dynamic> json) => DraftSnapshot(
-        draftId: json['draft_id'] as String,
-        intent: json['intent'] as String?,
-        customerName: (json['customer'] as Map<String, dynamic>?)?['name'] as String?,
-        items: (json['items'] as List)
-            .map((i) => DraftItem.fromJson(i as Map<String, dynamic>))
-            .toList(),
-        total: json['total'] as String?,
-        payment: json['payment'] as String?,
-        missing: (json['missing'] as List).cast<String>(),
-        status: json['status'] as String,
-      );
+  factory DraftSnapshot.fromJson(Map<String, dynamic> json) {
+    final customer = json['customer'] as Map<String, dynamic>?;
+    return DraftSnapshot(
+      draftId: json['draft_id'] as String,
+      intent: json['intent'] as String?,
+      customerName: customer?['name'] as String?,
+      customerDue: customer?['due'] as String?,
+      customerCreditLimit: customer?['credit_limit'] as String?,
+      customerIsNew: customer?['is_new'] as bool? ?? false,
+      items: (json['items'] as List)
+          .map((i) => DraftItem.fromJson(i as Map<String, dynamic>))
+          .toList(),
+      total: json['total'] as String?,
+      payment: json['payment'] as String?,
+      missing: (json['missing'] as List).cast<String>(),
+      status: json['status'] as String,
+    );
+  }
 }
 
 class DraftItem {
-  DraftItem({required this.name, required this.qty, required this.unitPrice, required this.lineTotal});
+  DraftItem({
+    required this.name,
+    required this.qty,
+    required this.unitPrice,
+    required this.lineTotal,
+  });
 
   final String name;
   final int? qty;
@@ -122,9 +147,9 @@ class DraftItem {
   final String? lineTotal;
 
   factory DraftItem.fromJson(Map<String, dynamic> json) => DraftItem(
-        name: json['name'] as String,
-        qty: json['qty'] as int?,
-        unitPrice: json['unit_price'] as String?,
-        lineTotal: json['line_total'] as String?,
-      );
+    name: json['name'] as String,
+    qty: json['qty'] as int?,
+    unitPrice: json['unit_price'] as String?,
+    lineTotal: json['line_total'] as String?,
+  );
 }

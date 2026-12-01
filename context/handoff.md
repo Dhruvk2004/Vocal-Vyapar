@@ -8,7 +8,10 @@
 - **Phase:** prototype build. Idea shortlisted on 30 Nov 2026. Prototype + 1–2 min demo video due **6 Dec 2026, 11:59 PM IST**.
 - **Repo:** boilerplate on `main`: `app/` (Flutter), `agent/` (LiveKit worker), `backend/` (FastAPI),
   `contracts/` (contract 1 fixed + sample recording), `make smoke` green.
-- **Next:** everyone adds their GitHub handle in `AGENTS.md` → CP0 (contracts 2–5 merged) → all three streams in parallel.
+- **Design: closed.** Every open question and gap was settled on 2 Dec (R1–R20 below). Contracts 1, 3 and 4 are
+  written; only build work is left, each piece owned by one person (`AGENTS.md`, Work split).
+- **Next:** Khushbu: contract 2 + seed (CP0). Niranjan: worker joins per contract 3 + Gemini in `asia-south1`.
+  Dhruv: app on the fixture, then the real room. **Team meeting Thu 3 Dec:** test together and merge.
 
 ## Background
 
@@ -67,7 +70,7 @@ Stop the Compute Engine VM when nobody is testing. Create no resource that isn't
 | 2026-11-25 | Read back the total only, save on confirmation (D7) | Dhruv | Safety without slowing the counter |
 | 2026-11-25 | Languages: Hindi, Hinglish, Telugu, Tamil/Tanglish, English (D8) | Dhruv | PS 02 |
 | 2026-11-25 | Bill shown in the app only; WhatsApp later; UPI QR dropped (D9) | Dhruv | Scope |
-| 2026-11-25 | Shopkeeper's choice per sale: voice default, one-tap for small cash sales; demo shows voice (D13b) | Dhruv | Speed at the counter |
+| 2026-11-25 | ~~Shopkeeper's choice per sale: voice default, one-tap for small cash sales; demo shows voice (D13b)~~ **Replaced by R13 (2 Dec): voice only, no Quick Cash** | Dhruv | Speed at the counter |
 | 2026-11-25 | Gemini 3.8 Live (D14) on Gemini Enterprise Agent Platform, service account (D15) | Dhruv + team | Enterprise-grade, no API key |
 | 2026-11-25 | Blocking tools (D16); draft in worker memory via `update_draft` (D17); Gemini built-in VAD (D18) | Dhruv | Simplest correct path |
 | 2026-11-25 | One Gemini session per app user, kept across customers, with compression + resumption (D19) | Dhruv | Per customer was too much |
@@ -81,30 +84,49 @@ Stop the Compute Engine VM when nobody is testing. Create no resource that isn't
 | 2026-12-01 | **D24: sign-in with Firebase Authentication** (email + password, and Continue with Google), replacing D21's "no sign-in". The owner's account is linked to the shop (the seed links it for the demo); a helper signs in and enters the shop code once, and the server stores the membership. **One account = one role in one shop**, enforced by the server (one membership row per account); the role always comes from that row, never from the phone. The token endpoint and every Ledger API route accept only signed-in users (Firebase ID token checked on the server) | Dhruv | Approvals must come from the real owner; only known users get LiveKit tokens (closes the public-endpoint risk); clean system design |
 | 2026-12-01 | **D25: LiveKit token endpoint is a route in the Ledger API** (answers Q2), not its own service. Signed-in users only (D24); role and shop id come from the account's membership; the server picks the room, sets the join details (contract 3), dispatches the agent by name, grants microphone only with a short expiry, and limits requests per user. The LiveKit key and secret reach Cloud Run from Secret Manager | Dhruv + Khushbu | It reuses the Ledger API's sign-in check and membership table; one deploy, one URL, no secret on the phone |
 | 2026-12-01 | Firebase app config (`google-services.json`, and any `GoogleService-Info.plist` / `firebase_options.dart`) stays out of git (gitignored); shared privately by Dhruv | Dhruv | Keeps project config out of a public repo; only people who run the app need it |
+| 2026-12-02 | **R1: join details travel as agent-dispatch metadata** `{user_id, shop_id, role, language}`, set by the token route; the worker reads `ctx.job.metadata`. The phone sends only `language` | Dhruv | Only the server sets it; the worker has role and language before Gemini opens |
+| 2026-12-02 | **R2:** agent dispatch name `vocal-vyapar-agent` (`LIVEKIT_AGENT_NAME`) | Dhruv | One name for the worker and the token route |
+| 2026-12-02 | **R3:** a new room for every sitting, `vv-<shop_id>-<user_id>-<6 random>` | Dhruv | LiveKit dispatches only when a room is created |
+| 2026-12-02 | **R4:** `Authorization: Bearer <Firebase ID token>` on every call; `GET /me`, `POST /shops/join {code}`, `POST /livekit/token {language}` as in contract 3; shop code 6 capital letters/digits | Dhruv | One sign-in check for every route |
+| 2026-12-02 | **R5:** Khushbu writes `GET /me` and the token route in `backend/`, from the full spec in `AGENTS.md` contract 3 | Dhruv | Everything in `backend/` stays with its owner |
+| 2026-12-02 | **R6: leave rule.** The app leaves the room after **2 min** with no `turn` event, on background, or when leaving the counter screen; next mic tap rejoins (fresh session). Leaving discards an unsaved draft ("Discard the current sale?" when the user leaves); timer paused while an approval is pending. Worker keeps close-on-disconnect | Dhruv | No Gemini session with nobody there; no Android background-mic service |
+| 2026-12-02 | **R7:** voice only during the call, plus a local mic mute; no app → worker commands (no contract 6); token has no data publishing; no language chip during the call | Dhruv | Avoids button/voice collisions in the worker; it's what the judges asked to see |
+| 2026-12-02 | **R8:** contract 1, additive: optional `due` and `credit_limit` on the draft customer, from `lookup_customer`. The app never works out "due after this sale" | Dhruv | Shopkeeper sees the limit before "udhaar"; the approval scene makes sense |
+| 2026-12-02 | **R9:** `latency_ms` = `turn.user_ended` → `turn.agent_started`, measured in the worker; Silero VAD only for timing if needed. Shown as "Reply time" | Dhruv | The delay the shopkeeper feels; tool times stay separate (J4) |
+| 2026-12-02 | **R10:** during an approval the helper waits; expiry after **2 min** → draft discarded. Parallel next customer is production-only | Dhruv | Two live drafts is too much for 4 days |
+| 2026-12-02 | **R11: approval loop** (contract 4): `POST /devices`, push `{type: approval, approval_id}`, `GET /approvals/{id}`, `POST /approvals/{id}/decision`, no reject reason, worker checks every 2 s | Dhruv | Simplest loop that works for the demo |
+| 2026-12-02 | **R12:** the same account may be signed in on two phones; pushes go to every registered device | Dhruv | Each phone has its own room; no session tracking needed |
+| 2026-12-02 | **R13: no Quick Cash.** Removed from the app and the plan; every sale, payment and restock is by voice. Replaces D13b | Dhruv | The audio-to-audio agent is the USP; build it fully with every edge case instead |
+| 2026-12-02 | **R14:** everything in **Mumbai, `asia-south1`**: VM, Cloud Run, Cloud SQL, Gemini Live location | Dhruv | Blocking tools; one region keeps tool calls short |
+| 2026-12-02 | **R15:** unclear speech is shown as a normal agent question; no extra event or screen state | Dhruv | Nothing new to build on either side |
+| 2026-12-02 | **R16:** the phone's echo/noise removal stays on; LiveKit noise cancellation in the agent only if the noisy tests fail, never both | Dhruv | Double processing can hurt Gemini's audio |
+| 2026-12-02 | **R17: new customers by voice.** When no customer matches, the agent asks "<name> is not in your records. New customer?"; on yes it calls the new `add_customer` tool (shop's default credit limit) and the draft customer gets `is_new: true`. A helper's credit to a new customer goes to the owner (`unknown_customer`) | Dhruv | Real counters meet new customers; small effort, owner stays in control |
+| 2026-12-02 | **R18: pass marks.** Right customer and exact total in every language; stops within ~0.5 s of a barge-in; no false interruptions in noisy runs; **saves on a spoken yes in every language (haan / aamaa, sari / avunu, sare / yes…) and never on a no or anything unclear**; latency as median and worst per scenario | Dhruv + team | Answers Q12; the judges' four asks plus transaction safety |
+| 2026-12-02 | **R19:** Tamil and Telugu speakers are found for testing and the video by the team; not a design question | Dhruv | Closes Q11 |
+| 2026-12-02 | **R20:** Dhruv checks the prototype-stage judging criteria and updates `README.md` | Dhruv | Closes Q10 |
 
 ## Open questions
 
-- **Q1 (Khushbu, CP0):** contract 2: request/response models for every tool, error shape, read endpoints for the app.
-- **Q2: settled by D25** (the token endpoint is a route in the Ledger API).
-- **Q3 (Dhruv + Niranjan):** contract 3: field names for role, language and shop id, how they reach the worker, how the worker is dispatched to the room.
-- **Q4 (Khushbu with Dhruv + Niranjan):** contract 4: approval loop, push-token registration, and how the worker learns the owner's answer (proposal: check every 2 s).
-- **Q5 (Khushbu):** contract 5: demo shop seed (customers + aliases, products + aliases, prices, limits, stock).
-- **Q6 (Dhruv):** final screen list from the UI canvas, each tied to an event or API call.
-- **Q7 (Dhruv):** one-tap Quick Cash in the demo, or voice only?
-- **Q8 (Dhruv):** LiveKit keys, VM service account, Secret Manager set up; who gets which IAM role (Editor, no billing role).
-- **Q9 (team):** region `asia-south1` for Agent Platform and Cloud Run: proposed, not confirmed.
-- **Q10 (team):** prototype-stage judging criteria: check the hackathon page and update `README.md`.
-- **Q11 (Dhruv, urgent):** who on the team can speak Tamil and Telugu for testing and the demo video? If nobody,
-  decide: a friend records lines for us, or the demo shows Hindi plus one other language done well (judges' ask J1).
-- **Q12 (team):** pass marks for the judges' asks (`AGENTS.md`, J1–J4): proposed targets are the right customer and
-  total in every language, the agent stops within about half a second of a barge-in, no false interruptions from
-  background talk in the noisy runs, and latency reported as median and worst per scenario. Confirm or change, then
-  log them in the Decisions table.
-- **Q13 (Khushbu with Dhruv, CP0):** shop code (D21 update): a code on the shop in the database design, a "check code
-  → shop id + shop name" endpoint in contract 2 with a limit on wrong attempts, and the code in the seed (contract 5).
-  The owner-role question is settled by D24 (the owner's account is linked to the shop).
-- **Q14 (Dhruv + Khushbu):** D24: if the same account signs in on two phones with the same role, are both allowed,
-  or does the newer sign-in sign the older one out?
+**None. All settled on 2 Dec 2026.** Where each one went:
+
+| Q | Settled by | What's left (build work) |
+|---|---|---|
+| Q1 contract 2 | AGENTS.md contract 2 (tool list, `add_customer`, `due` / `credit_limit`) | Khushbu writes the models (CP0) |
+| Q2 token endpoint | D25, R5 | Khushbu builds it per contract 3 |
+| Q3 join details | R1–R4, AGENTS.md contract 3 | Niranjan + Khushbu build it |
+| Q4 approval loop | R10–R12, AGENTS.md contract 4 | Khushbu + Niranjan + Dhruv build it |
+| Q5 demo seed | — | Khushbu writes the seed, incl. shop code and default credit limit (CP0) |
+| Q6 screen list | R7, R13 (voice only); the screens live in Dhruv's app plan | Dhruv |
+| Q7 Quick Cash | R13: removed | — |
+| Q8 keys and IAM | Done 1 Dec (LiveKit secrets in Secret Manager, teammates are Writers) | Niranjan creates the VM's service account when deploying |
+| Q9 region | R14: `asia-south1` | — |
+| Q10 judging criteria | R20 | Dhruv updates `README.md` |
+| Q11 Tamil/Telugu speakers | R19 | Team finds speakers |
+| Q12 pass marks | R18 | — |
+| Q13 shop code | R4 | Khushbu |
+| Q14 two phones | R12: allowed | — |
+
+New questions found while building: add them here with an owner, and settle them in the Decisions table.
 
 ## Log (append newest at the bottom)
 
@@ -117,4 +139,5 @@ Stop the Compute Engine VM when nobody is testing. Create no resource that isn't
 [2026-12-01 18:10] Dhruvk2004 (A): done: D24 logged, sign-in with Firebase Auth (email + password, Google), one role per account enforced by the server (Decisions, Q13, Q14, AGENTS.md) | next: P0 console setup | blocked on: Q14
 [2026-12-01 19:00] Dhruvk2004 (A): done: Q2 settled as D25, token endpoint is a Ledger API route (agreed with Khushbu) | next: P0 console setup, P1 | blocked on: Q3 join details (Niranjan)
 [2026-12-01 23:00] Dhruvk2004 (A): done: P0 setup: LiveKit project, keys in Secret Manager (livekit-url, livekit-api-key, livekit-api-secret) and checked with lk; Firebase in vocalvyapar with Email/Password + Google sign-in, Android app registered with debug SHA-1; google-services.json gitignored | next: teammates confirm they can read the secrets, Q11, test-scenarios.md, then P1 | blocked on: Q3, Q14
+[2026-12-02 00:34] Dhruvk2004 (A): done: all open questions and gaps settled (R1–R20 in Decisions): contracts 3 and 4 written in AGENTS.md, contract 1 additive change (customer due, credit_limit, is_new), Quick Cash removed, region asia-south1, new-customer flow, yes/no in every language | next: build per role; team meeting Thu 3 Dec to test together and merge | blocked on: contract 2 + seed (Khushbu)
 ```
