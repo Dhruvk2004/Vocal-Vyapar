@@ -119,7 +119,7 @@ targets proposed for the team to confirm in the handoff Decisions table.
 
 ### A: App & Call (`app/`), Dhruv
 - [ ] LiveKit Cloud project; keys in Secret Manager / `.env` (never in the app)
-- [ ] Short-lived room token endpoint (where it lives: open question Q2)
+- [ ] Short-lived room token: a route in the Ledger API (D25); changes to `backend/` go by PR with Khushbu's approval
 - [ ] Sign-in (D24): email + password and Continue with Google via Firebase Auth (SHA-1 of debug and release keys in
       Firebase); sign-up; helper shop-code entry; signed-out and wrong-role states; the Firebase ID token sent on every
       Ledger API and token request; the role shown always comes from the server

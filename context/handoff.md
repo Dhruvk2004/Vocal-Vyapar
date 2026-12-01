@@ -79,11 +79,12 @@ Stop the Compute Engine VM when nobody is testing. Create no resource that isn't
 | 2026-12-01 | Repo workflow copied from the Innodata team: AGENTS.md + context/handoff.md + README.md, small PRs merged one by one | Dhruv | Worked well there |
 | 2026-12-01 | **D21 updated: shop code for helpers.** A helper joins by entering the shop code the owner shares; the Ledger API checks it and returns the shop id, which goes in the join details (contract 3). Still no sign-in (no password or OTP); the owner sees the code in the app | Dhruv | A helper joins a real shop, not just a role picked on the device |
 | 2026-12-01 | **D24: sign-in with Firebase Authentication** (email + password, and Continue with Google), replacing D21's "no sign-in". The owner's account is linked to the shop (the seed links it for the demo); a helper signs in and enters the shop code once, and the server stores the membership. **One account = one role in one shop**, enforced by the server (one membership row per account); the role always comes from that row, never from the phone. The token endpoint and every Ledger API route accept only signed-in users (Firebase ID token checked on the server) | Dhruv | Approvals must come from the real owner; only known users get LiveKit tokens (closes the public-endpoint risk); clean system design |
+| 2026-12-01 | **D25: LiveKit token endpoint is a route in the Ledger API** (answers Q2), not its own service. Signed-in users only (D24); role and shop id come from the account's membership; the server picks the room, sets the join details (contract 3), dispatches the agent by name, grants microphone only with a short expiry, and limits requests per user. The LiveKit key and secret reach Cloud Run from Secret Manager | Dhruv + Khushbu | It reuses the Ledger API's sign-in check and membership table; one deploy, one URL, no secret on the phone |
 
 ## Open questions
 
 - **Q1 (Khushbu, CP0):** contract 2: request/response models for every tool, error shape, read endpoints for the app.
-- **Q2 (Dhruv + Khushbu):** where the LiveKit token endpoint lives: a route in the Ledger API, or its own small service?
+- **Q2: settled by D25** (the token endpoint is a route in the Ledger API).
 - **Q3 (Dhruv + Niranjan):** contract 3: field names for role, language and shop id, how they reach the worker, how the worker is dispatched to the room.
 - **Q4 (Khushbu with Dhruv + Niranjan):** contract 4: approval loop, push-token registration, and how the worker learns the owner's answer (proposal: check every 2 s).
 - **Q5 (Khushbu):** contract 5: demo shop seed (customers + aliases, products + aliases, prices, limits, stock).
@@ -113,4 +114,5 @@ Stop the Compute Engine VM when nobody is testing. Create no resource that isn't
 [2026-12-01 02:38] Dhruvk2004 (A): done: AGENTS.md role tasks now cover the judges' four asks (J1 code-switching, J2 barge-in, J3 noisy counter, J4 latency) | next: test-scenarios.md, answer Q11 | blocked on: Q11 (Tamil/Telugu speakers)
 [2026-12-01 16:25] Dhruvk2004 (A): done: D21 updated, helpers join with the owner's shop code (Decisions table, Q13, AGENTS.md) | next: P0 of the app plan | blocked on: Q13 (Khushbu: shop code in the database design and contract 2)
 [2026-12-01 18:10] Dhruvk2004 (A): done: D24 logged, sign-in with Firebase Auth (email + password, Google), one role per account enforced by the server (Decisions, Q13, Q14, AGENTS.md) | next: P0 console setup | blocked on: Q14
+[2026-12-01 19:00] Dhruvk2004 (A): done: Q2 settled as D25, token endpoint is a Ledger API route (agreed with Khushbu) | next: P0 console setup, P1 | blocked on: Q3 join details (Niranjan)
 ```
