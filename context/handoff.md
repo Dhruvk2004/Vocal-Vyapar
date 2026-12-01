@@ -78,6 +78,7 @@ Stop the Compute Engine VM when nobody is testing. Create no resource that isn't
 | 2026-12-01 | **D23: worker → app event contract v1 fixed** (`contracts/agent-events.md`): LiveKit data topic `agent-events`, 11 event types, full draft snapshots, `seq` ordering, resync on reconnect | Dhruv | App and worker can't drift; every screen state has an event behind it |
 | 2026-12-01 | Repo workflow copied from the Innodata team: AGENTS.md + context/handoff.md + README.md, small PRs merged one by one | Dhruv | Worked well there |
 | 2026-12-01 | **D21 updated: shop code for helpers.** A helper joins by entering the shop code the owner shares; the Ledger API checks it and returns the shop id, which goes in the join details (contract 3). Still no sign-in (no password or OTP); the owner sees the code in the app | Dhruv | A helper joins a real shop, not just a role picked on the device |
+| 2026-12-01 | **D24: sign-in with Firebase Authentication** (email + password, and Continue with Google), replacing D21's "no sign-in". The owner's account is linked to the shop (the seed links it for the demo); a helper signs in and enters the shop code once, and the server stores the membership. **One account = one role in one shop**, enforced by the server (one membership row per account); the role always comes from that row, never from the phone. The token endpoint and every Ledger API route accept only signed-in users (Firebase ID token checked on the server) | Dhruv | Approvals must come from the real owner; only known users get LiveKit tokens (closes the public-endpoint risk); clean system design |
 
 ## Open questions
 
@@ -99,8 +100,9 @@ Stop the Compute Engine VM when nobody is testing. Create no resource that isn't
   log them in the Decisions table.
 - **Q13 (Khushbu with Dhruv, CP0):** shop code (D21 update): a code on the shop in the database design, a "check code
   → shop id + shop name" endpoint in contract 2 with a limit on wrong attempts, and the code in the seed (contract 5).
-  Still open: does the owner need anything to claim the owner role, or does the demo owner just pick Owner for the
-  seeded shop?
+  The owner-role question is settled by D24 (the owner's account is linked to the shop).
+- **Q14 (Dhruv + Khushbu):** D24: if the same account signs in on two phones with the same role, are both allowed,
+  or does the newer sign-in sign the older one out?
 
 ## Log (append newest at the bottom)
 
@@ -110,4 +112,5 @@ Stop the Compute Engine VM when nobody is testing. Create no resource that isn't
 [2026-12-01 02:05] Dhruvk2004 (A): done: architecture + voice-turn pages added under context/architecture/ (.md to read, .html with diagrams) | next: share repo with Niranjan + Khushbu | blocked on: teammates' GitHub handles
 [2026-12-01 02:38] Dhruvk2004 (A): done: AGENTS.md role tasks now cover the judges' four asks (J1 code-switching, J2 barge-in, J3 noisy counter, J4 latency) | next: test-scenarios.md, answer Q11 | blocked on: Q11 (Tamil/Telugu speakers)
 [2026-12-01 16:25] Dhruvk2004 (A): done: D21 updated, helpers join with the owner's shop code (Decisions table, Q13, AGENTS.md) | next: P0 of the app plan | blocked on: Q13 (Khushbu: shop code in the database design and contract 2)
+[2026-12-01 18:10] Dhruvk2004 (A): done: D24 logged, sign-in with Firebase Auth (email + password, Google), one role per account enforced by the server (Decisions, Q13, Q14, AGENTS.md) | next: P0 console setup | blocked on: Q14
 ```

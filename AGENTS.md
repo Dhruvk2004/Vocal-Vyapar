@@ -50,7 +50,7 @@ Decided by Dhruv or the team, 24 Nov to 1 Dec (full reasons in `context/handoff.
 | Owner approval | Helper's rule break → sale held pending → FCM push in the owner's app with Approve / Reject (D6, D6b) | PS 02 asks for a human in the loop |
 | Languages | Hindi, Hinglish, Tamil/Tanglish, Telugu, English; picked once in the app and passed to the agent (D8) | PS 02 + judges' feedback |
 | Bill | Shown in the app only: this sale plus the customer's total dues. No UPI QR, no WhatsApp in the demo (D9) | Scope |
-| Sign-in | None for the demo: role (owner / helper) picked on the device, one demo shop; a helper joins by entering the shop code the owner shares, checked by the Ledger API (D21, updated 1 Dec) | Demo of the system, not account plumbing; a helper still joins a real shop |
+| Sign-in | Firebase Authentication: email + password and Continue with Google (D24, replaces D21's "no sign-in"). Owner's account linked to the shop; a helper signs in and enters the owner's shop code once. One account = one role in one shop, enforced by the server; the token endpoint and Ledger API accept only signed-in users | Approvals come from the real owner; only known users get LiveKit tokens |
 | App text | All app strings in English; only spoken words are in the shopkeeper's language | Decided 25 Nov |
 | App framework | Flutter, Android first (D4) | Dhruv's stack; LiveKit Flutter SDK |
 | Worker → app events | Contract 1 below, fixed v1 (D23) | App and worker can't drift |
@@ -81,8 +81,8 @@ Decided by Dhruv or the team, 24 Nov to 1 Dec (full reasons in `context/handoff.
 
 ### 3. Join details (A → B): **OPEN, owner A, approver B**
 
-What the app passes when it joins so the worker knows **role**, **language** (screen S31) and **shop id** (for a helper, the
-shop id returned by the shop-code check),
+What the app passes when it joins so the worker knows **role**, **language** (screen S31) and **shop id**. Role and shop id
+are set by the server from the signed-in account's membership (D24), never taken from the phone;
 how it travels (token / participant attributes), and how the worker is dispatched to the room.
 
 ### 4. Approval loop (C ↔ B ↔ A): **OPEN, owner C, approvers A and B**
@@ -120,10 +120,13 @@ targets proposed for the team to confirm in the handoff Decisions table.
 ### A: App & Call (`app/`), Dhruv
 - [ ] LiveKit Cloud project; keys in Secret Manager / `.env` (never in the app)
 - [ ] Short-lived room token endpoint (where it lives: open question Q2)
+- [ ] Sign-in (D24): email + password and Continue with Google via Firebase Auth (SHA-1 of debug and release keys in
+      Firebase); sign-up; helper shop-code entry; signed-out and wrong-role states; the Firebase ID token sent on every
+      Ledger API and token request; the role shown always comes from the server
 - [ ] Join the room, mic on, echo cancellation and noise suppression switched on in `livekit_client` audio capture **[J2][J3]**
 - [ ] Event replay mode: plays `contracts/fixtures/agent-events.sample.jsonl` so every screen is built before the worker exists
 - [ ] Screen list: each screen names the contract-1 event or Ledger API call behind it; nothing else is built
-- [ ] Language picker (S31) and role picker; passed per contract 3. The pick is only the agent's starting language: the
+- [ ] Language picker (S31); passed per contract 3. The pick is only the agent's starting language: the
       app must not block or reset when the shopkeeper switches language mid-conversation **[J1]**
 - [ ] Transcript shows Devanagari, Tamil and Telugu script and mixed lines correctly (font check on a real phone) **[J1]**
 - [ ] Barge-in on screen: on `interrupted`, stop the speaking state at once and mark the last agent line as cut off **[J2]**
@@ -183,6 +186,9 @@ targets proposed for the team to confirm in the handoff Decisions table.
 - [ ] Cloud SQL schema: append-only master transactions, derived stock and credit ledgers, reversal entries for undo
 - [ ] Shop code (D21 update, Q13): a code on the shop, a "check code → shop id + shop name" endpoint with a limit on
       wrong attempts, and the code in the seed
+- [ ] Sign-in (D24): users and shop memberships in the schema with **one membership per account** (one role, one shop);
+      the owner's account linked to the demo shop in the seed; every route and the token endpoint check the Firebase ID
+      token and read role and shop from the membership, never from the request
 - [ ] Exact maths with `app/money.py` (Decimal, half-up to paise)
 - [ ] Rules: credit limit, low stock (warn then allow), likely duplicate (ask before saving), unusual rate, unknown customer
 - [ ] Tool response time: every tool answers fast enough not to add a noticeable delay to the agent's reply; log each
