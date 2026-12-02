@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../account/account_api.dart';
 import '../../account/account_controller.dart';
+import '../../brand/vocal_vyapar_logo.dart';
 import '../../theme/saaf_tokens.dart';
 import 'account_parts.dart';
 import 'shop_code_screen.dart';
@@ -58,16 +59,76 @@ class AccountGate extends StatelessWidget {
 class SplashScreen extends StatelessWidget {
   const SplashScreen({super.key, this.message});
 
+  /// The tagline under the name (S01).
+  static const tagline = 'Speak, and your ledger writes itself';
+
   final String? message;
 
   @override
   Widget build(BuildContext context) {
-    return AccountPage(
-      children: [
-        BrandHeader(title: 'Vocal Vyapar', subtitle: message),
-        const SizedBox(height: 24),
-        const Center(child: CircularProgressIndicator()),
-      ],
+    return Scaffold(
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(28, 0, 28, 40),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  spacing: 20,
+                  children: [
+                    Container(
+                      width: 136,
+                      height: 136,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: SaafColors.blueTint,
+                        borderRadius: BorderRadius.circular(40),
+                      ),
+                      child: const VocalVyaparLogo(
+                        size: 96,
+                        semanticLabel: 'Vocal Vyapar logo',
+                      ),
+                    ),
+                    Column(
+                      spacing: 8,
+                      children: [
+                        const VocalVyaparWordmark(fontSize: 36),
+                        Text(
+                          tagline,
+                          textAlign: TextAlign.center,
+                          style: SaafType.row.copyWith(
+                            fontWeight: FontWeight.w400,
+                            color: SaafColors.textMuted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const LinearProgressIndicator(
+                minHeight: 4,
+                borderRadius: BorderRadius.all(Radius.circular(999)),
+                color: SaafColors.blue,
+                backgroundColor: SaafColors.blueTint,
+              ),
+              if (message != null && message!.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Text(
+                  message!,
+                  textAlign: TextAlign.center,
+                  style: SaafType.body.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: SaafColors.blueText,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

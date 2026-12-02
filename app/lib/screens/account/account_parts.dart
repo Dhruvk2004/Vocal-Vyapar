@@ -1,7 +1,8 @@
-// Pieces shared by the account screens (owner: Dhruv): the page frame, the app mark, a notice box
+// Pieces shared by the account screens (owner: Dhruv): the page frame, the logo header, a notice box
 // and a full-width button that shows it is busy.
 import 'package:flutter/material.dart';
 
+import '../../brand/vocal_vyapar_logo.dart';
 import '../../theme/saaf_tokens.dart';
 
 /// A centred, scrollable column no wider than a phone, so tablets don't stretch the fields.
@@ -33,33 +34,46 @@ class AccountPage extends StatelessWidget {
   }
 }
 
-/// The app's mark and a line under it.
+/// The logo and a line under it. With [wordmark] the title is drawn as the brand name, "Vocal" in blue.
 class BrandHeader extends StatelessWidget {
-  const BrandHeader({super.key, required this.title, this.subtitle});
+  const BrandHeader({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.wordmark = false,
+  });
+
+  /// The sign-in header: the brand name as the title.
+  const BrandHeader.app({super.key, this.subtitle})
+    : title = 'Vocal Vyapar',
+      wordmark = true;
 
   final String title;
   final String? subtitle;
+  final bool wordmark;
 
   @override
   Widget build(BuildContext context) {
     return Column(
       spacing: 6,
       children: [
-        Container(
-          width: 64,
-          height: 64,
-          margin: const EdgeInsets.only(bottom: 10),
-          decoration: const BoxDecoration(
-            shape: BoxShape.circle,
-            color: SaafColors.blueButton,
+        const Padding(
+          padding: EdgeInsets.only(bottom: 10),
+          child: VocalVyaparLogo(size: 64),
+        ),
+        if (wordmark)
+          Semantics(
+            label: title,
+            child: const ExcludeSemantics(
+              child: VocalVyaparWordmark(fontSize: 24),
+            ),
+          )
+        else
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: SaafType.title.copyWith(color: SaafColors.textStrong),
           ),
-          child: const Icon(Icons.mic, size: 32, color: SaafColors.screen),
-        ),
-        Text(
-          title,
-          textAlign: TextAlign.center,
-          style: SaafType.title.copyWith(color: SaafColors.textStrong),
-        ),
         if (subtitle != null)
           Text(
             subtitle!,

@@ -1,5 +1,5 @@
-// Goldens of the account screens with the real fonts: sign-in, a wrong shop code, and the
-// owner's home with the shop code to share. Made on macOS; on another OS run
+// Goldens of the account screens with the real fonts: the splash, sign-in, a wrong shop code,
+// and the owner's home with the shop code to share. Made on macOS; on another OS run
 // `flutter test --update-goldens` before comparing.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,6 +7,8 @@ import 'package:vocal_vyapar/account/account_controller.dart';
 import 'package:vocal_vyapar/account/fake_account.dart';
 import 'package:vocal_vyapar/language/call_language.dart';
 import 'package:vocal_vyapar/main.dart';
+import 'package:vocal_vyapar/screens/account/account_gate.dart';
+import 'package:vocal_vyapar/theme/saaf_theme.dart';
 
 import '../support/saaf_fonts.dart';
 
@@ -40,6 +42,22 @@ void main() {
     find.byType(MaterialApp),
     matchesGoldenFile('goldens/$name.png'),
   );
+
+  testWidgets('splash', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: buildSaafTheme(),
+        home: const SplashScreen(message: 'Opening your shop…'),
+      ),
+    );
+    // The bar keeps moving, so take one frame rather than waiting for it to settle.
+    await tester.pump(const Duration(milliseconds: 400));
+    await golden('account_splash');
+  });
 
   testWidgets('sign-in', (tester) async {
     await pump(tester);
