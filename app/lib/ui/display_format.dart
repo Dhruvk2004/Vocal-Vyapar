@@ -1,0 +1,45 @@
+// Display-only formatting (owner: Dhruv). Works on the strings the worker sent: it moves commas
+// and drops ".00", it never parses or adds money (AGENTS.md rule 3).
+
+/// "125000.00" → "₹1,25,000", "90.50" → "₹90.50", "-20.00" → "-₹20". Indian digit grouping.
+String formatRupees(String amount) {
+  var s = amount.trim();
+  final negative = s.startsWith('-');
+  if (negative) s = s.substring(1);
+  final dot = s.indexOf('.');
+  var whole = dot == -1 ? s : s.substring(0, dot);
+  final fraction = dot == -1 ? '' : s.substring(dot + 1);
+
+  if (whole.length > 3) {
+    final lastThree = whole.substring(whole.length - 3);
+    var rest = whole.substring(0, whole.length - 3);
+    final groups = <String>[];
+    while (rest.length > 2) {
+      groups.insert(0, rest.substring(rest.length - 2));
+      rest = rest.substring(0, rest.length - 2);
+    }
+    if (rest.isNotEmpty) groups.insert(0, rest);
+    whole = '${groups.join(',')},$lastThree';
+  }
+  final tail = fraction.isEmpty || fraction == '00' ? '' : '.$fraction';
+  return '${negative ? '-' : ''}₹$whole$tail';
+}
+
+/// A reply or tool time: 182 → "0.2 s", 1240 → "1.2 s", 40 → "<0.1 s".
+String formatSeconds(int ms) =>
+    ms < 50 ? '<0.1 s' : '${(ms / 1000).toStringAsFixed(1)} s';
+
+/// The words the action log uses for each Ledger API tool (contract 2). Unknown tools still show.
+String toolLabel(String name) => switch (name) {
+  'lookup_customer' => 'Finding customer',
+  'lookup_product' => 'Checking items',
+  'add_customer' => 'Adding new customer',
+  'calculate_total' => 'Adding up the bill',
+  'check_rules' => 'Checking rules',
+  'commit' => 'Saving',
+  'undo_last' => 'Undoing last entry',
+  _ =>
+    name.isEmpty
+        ? 'Working'
+        : '${name[0].toUpperCase()}${name.substring(1).replaceAll('_', ' ')}',
+};

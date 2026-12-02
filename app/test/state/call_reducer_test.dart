@@ -546,6 +546,142 @@ void main() {
     );
   });
 
+  group('outcome (the card after a sale ends)', () {
+    Map<String, dynamic> savedData({String txn = 'txn-1', String id = 'd-1'}) =>
+        {
+          'draft_id': id,
+          'txn_id': txn,
+          'total': '50.00',
+          'payment': 'credit',
+          'customer_balance': '600.00',
+          'warnings': <String>[],
+        };
+    Map<String, dynamic> approvalData(String status, {String id = 'd-1'}) => {
+      'approval_id': 'a-1',
+      'draft_id': id,
+      'status': status,
+      'reason': 'credit_over_limit',
+    };
+
+    test('saved keeps the bill after the worker clears the draft', () {
+      final s = run([
+        ready,
+        ev('draft', draft(status: 'ready_for_readback', total: '50.00')),
+        ev('saved', savedData()),
+        ev('draft', null),
+      ]);
+      final o = s.outcome as SavedOutcome;
+      expect(o.saved.txnId, 'txn-1');
+      expect(o.bill?.customerName, 'Meena didi');
+      expect(o.bill?.items.single.name, 'Parle-G');
+      expect(o.approvedByOwner, isFalse);
+    });
+
+    test('saved after the owner approved is marked approved', () {
+      final s = run([
+        ready,
+        ev('draft', draft(status: 'awaiting_approval', total: '50.00')),
+        ev('approval', approvalData('pending')),
+        ev('approval', approvalData('approved')),
+        ev('saved', savedData()),
+      ]);
+      expect((s.outcome as SavedOutcome).approvedByOwner, isTrue);
+    });
+
+    for (final status in ['rejected', 'expired']) {
+      test('$status is a not-saved outcome with the bill kept', () {
+        final s = run([
+          ready,
+          ev('draft', draft(status: 'awaiting_approval', total: '50.00')),
+          ev('approval', approvalData('pending')),
+          ev('approval', approvalData(status)),
+          ev('draft', null),
+        ]);
+        final o = s.outcome as NotSavedOutcome;
+        expect(o.expired, status == 'expired');
+        expect(o.bill?.total, '50.00');
+        expect(s.saved, isNull);
+      });
+    }
+
+    test('pending and approved leave the outcome alone', () {
+      final s = run([
+        ready,
+        ev('draft', draft(status: 'awaiting_approval')),
+        ev('approval', approvalData('pending')),
+        ev('approval', approvalData('approved')),
+      ]);
+      expect(s.outcome, isNull);
+    });
+
+    test('undoing the saved entry keeps its bill; another entry has none', () {
+      final base = [
+        ready,
+        ev('draft', draft(status: 'ready_for_readback', total: '50.00')),
+        ev('saved', savedData()),
+        ev('draft', null),
+      ];
+      final same = run([
+        ...base,
+        ev('undone', {'txn_id': 'txn-1', 'total': '50.00'}),
+      ]);
+      final o = same.outcome as UndoneOutcome;
+      expect(o.bill?.customerName, 'Meena didi');
+      expect(o.undone.total, '50.00');
+
+      final other = run([
+        ...base,
+        ev('undone', {'txn_id': 'txn-0', 'total': '20.00'}),
+      ]);
+      expect((other.outcome as UndoneOutcome).bill, isNull);
+    });
+
+    test(
+      'a new sale clears the outcome; a resent draft of the same sale does not',
+      () {
+        final saved = run([
+          ready,
+          ev('draft', draft(status: 'ready_for_readback', total: '50.00')),
+          ev('saved', savedData()),
+        ]);
+        expect(saved.outcome, isNotNull);
+        expect(
+          run([ev('draft', draft(id: 'd-1', status: 'saved'))], saved).outcome,
+          isNotNull,
+        );
+        expect(run([ev('draft', draft(id: 'd-2'))], saved).outcome, isNull);
+        expect(run([ev('draft', null)], saved).outcome, isNotNull);
+      },
+    );
+  });
+
+  test('a recoverable warning clears when the shopkeeper speaks again', () {
+    final warned = run([
+      ready,
+      ev('error', {'code': 'slow', 'message': 'Slow', 'recoverable': true}),
+    ]);
+    expect(warned.error, isNotNull);
+    expect(
+      run([
+        ev('turn', {'phase': 'agent_started'}),
+      ], warned).error,
+      isNotNull,
+    );
+    expect(
+      run([
+        ev('turn', {'phase': 'user_started'}),
+      ], warned).error,
+      isNull,
+    );
+
+    final fatal = run([
+      ready,
+      ev('error', {'code': 'down', 'message': 'Down', 'recoverable': false}),
+      ev('turn', {'phase': 'user_started'}),
+    ]);
+    expect(fatal.showErrorScreen, isTrue);
+  });
+
   test(
     'the sample sale ends saved, approved, with the card cleared and every reply time kept',
     () {

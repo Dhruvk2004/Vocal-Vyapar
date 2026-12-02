@@ -142,6 +142,57 @@ class AgentError {
   final bool recoverable;
 }
 
+/// What the card shows once a sale is finished: saved, not saved (owner said no or no answer),
+/// or undone. [bill] is the last `draft` snapshot of that sale, kept because the worker clears
+/// the draft right after (contract 1: `draft: null` after a save or discard).
+@immutable
+sealed class CardOutcome {
+  const CardOutcome({required this.draftId, this.bill});
+
+  final String draftId;
+  final DraftSnapshot? bill;
+}
+
+@immutable
+class SavedOutcome extends CardOutcome {
+  const SavedOutcome({
+    required super.draftId,
+    super.bill,
+    required this.saved,
+    this.approvedByOwner = false,
+  });
+
+  final SavedEntry saved;
+
+  /// The owner approved this sale before it was saved (contract 4).
+  final bool approvedByOwner;
+}
+
+@immutable
+class NotSavedOutcome extends CardOutcome {
+  const NotSavedOutcome({
+    required super.draftId,
+    super.bill,
+    required this.approval,
+  });
+
+  /// Status `rejected` or `expired`.
+  final ApprovalInfo approval;
+
+  bool get expired => approval.status == 'expired';
+}
+
+@immutable
+class UndoneOutcome extends CardOutcome {
+  const UndoneOutcome({
+    required super.draftId,
+    super.bill,
+    required this.undone,
+  });
+
+  final UndoneEntry undone;
+}
+
 /// The whole screen state for one sitting. Replaced, never mutated.
 @immutable
 class CallState {
@@ -159,6 +210,7 @@ class CallState {
     this.approval,
     this.undone,
     this.error,
+    this.outcome,
     this.lastLatencyMs,
     this.latencies = const [],
   });
@@ -188,6 +240,9 @@ class CallState {
   /// The last undo (toast).
   final UndoneEntry? undone;
   final AgentError? error;
+
+  /// The finished sale the card shows while no new draft is open.
+  final CardOutcome? outcome;
 
   /// Reply time of the latest turn, from `turn.agent_started`.
   final int? lastLatencyMs;
@@ -221,6 +276,7 @@ class CallState {
     ValueGetter<ApprovalInfo?>? approval,
     ValueGetter<UndoneEntry?>? undone,
     ValueGetter<AgentError?>? error,
+    ValueGetter<CardOutcome?>? outcome,
     int? lastLatencyMs,
     List<int>? latencies,
   }) => CallState(
@@ -237,6 +293,7 @@ class CallState {
     approval: approval != null ? approval() : this.approval,
     undone: undone != null ? undone() : this.undone,
     error: error != null ? error() : this.error,
+    outcome: outcome != null ? outcome() : this.outcome,
     lastLatencyMs: lastLatencyMs ?? this.lastLatencyMs,
     latencies: latencies ?? this.latencies,
   );
