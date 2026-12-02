@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vocal_vyapar/account/account_controller.dart';
 import 'package:vocal_vyapar/account/fake_account.dart';
+import 'package:vocal_vyapar/language/call_language.dart';
 import 'package:vocal_vyapar/main.dart';
 
 import '../support/saaf_fonts.dart';
@@ -22,8 +23,14 @@ void main() {
       api: FakeAccountApi.demo(idToken: auth.idToken),
     );
     await account.start();
+    final languages = LanguageController(MemoryLanguageStore(CallLanguage.hi));
+    await languages.load();
     await tester.pumpWidget(
-      VocalVyaparApp(account: account, demoHint: DemoAccounts.hint),
+      VocalVyaparApp(
+        account: account,
+        languages: languages,
+        demoHint: DemoAccounts.hint,
+      ),
     );
     await tester.pumpAndSettle();
     return account;

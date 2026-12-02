@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vocal_vyapar/account/account_controller.dart';
 import 'package:vocal_vyapar/account/fake_account.dart';
+import 'package:vocal_vyapar/language/call_language.dart';
 import 'package:vocal_vyapar/main.dart';
 
 class TestApp {
@@ -15,6 +16,9 @@ class TestApp {
   }
 
   final FakeAuthService auth;
+
+  /// Already picked, so these tests land on home (the picker has its own tests).
+  final languages = LanguageController(MemoryLanguageStore(CallLanguage.hi));
   late final FakeAccountApi api;
   late final AccountController account;
 }
@@ -29,7 +33,10 @@ Future<TestApp> pumpApp(
   addTearDown(tester.view.reset);
   final a = app ?? TestApp();
   await a.account.start();
-  await tester.pumpWidget(VocalVyaparApp(account: a.account));
+  await a.languages.load();
+  await tester.pumpWidget(
+    VocalVyaparApp(account: a.account, languages: a.languages),
+  );
   await tester.pumpAndSettle();
   return a;
 }
@@ -284,7 +291,13 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       await account.start();
-      await tester.pumpWidget(VocalVyaparApp(account: account));
+      final languages = LanguageController(
+        MemoryLanguageStore(CallLanguage.hi),
+      );
+      await languages.load();
+      await tester.pumpWidget(
+        VocalVyaparApp(account: account, languages: languages),
+      );
       await signIn(tester, DemoAccounts.ownerEmail, DemoAccounts.password);
       expect(find.text('Please sign in again.'), findsOneWidget);
       expect(account.status, AccountStatus.signedOut);
