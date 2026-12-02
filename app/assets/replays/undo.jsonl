@@ -1,0 +1,37 @@
+{"v": 1, "type": "session", "seq": 1, "ts": "2026-12-02T10:00:00.000Z", "session_id": "s-undo", "turn_id": null, "data": {"state": "ready", "role": "owner", "language": "hi"}}
+{"v": 1, "type": "turn", "seq": 2, "ts": "2026-12-02T10:00:00.300Z", "session_id": "s-undo", "turn_id": "t-0001", "data": {"phase": "user_started"}}
+{"v": 1, "type": "transcript", "seq": 3, "ts": "2026-12-02T10:00:00.900Z", "session_id": "s-undo", "turn_id": "t-0001", "data": {"speaker": "user", "text": "Sharma ji, ek Amul doodh, cash", "final": true}}
+{"v": 1, "type": "turn", "seq": 4, "ts": "2026-12-02T10:00:01.100Z", "session_id": "s-undo", "turn_id": "t-0001", "data": {"phase": "user_ended"}}
+{"v": 1, "type": "tool", "seq": 5, "ts": "2026-12-02T10:00:01.250Z", "session_id": "s-undo", "turn_id": "t-0001", "data": {"call_id": "call-01", "name": "lookup_customer", "status": "started", "args": {"name": "Sharma ji"}}}
+{"v": 1, "type": "tool", "seq": 6, "ts": "2026-12-02T10:00:01.420Z", "session_id": "s-undo", "turn_id": "t-0001", "data": {"call_id": "call-01", "name": "lookup_customer", "status": "finished", "ms": 170, "result_summary": "1 match: Sharma ji"}}
+{"v": 1, "type": "tool", "seq": 7, "ts": "2026-12-02T10:00:01.570Z", "session_id": "s-undo", "turn_id": "t-0001", "data": {"call_id": "call-02", "name": "lookup_product", "status": "started", "args": {"names": ["Amul doodh"]}}}
+{"v": 1, "type": "tool", "seq": 8, "ts": "2026-12-02T10:00:01.720Z", "session_id": "s-undo", "turn_id": "t-0001", "data": {"call_id": "call-02", "name": "lookup_product", "status": "finished", "ms": 150, "result_summary": "1 product found"}}
+{"v": 1, "type": "tool", "seq": 9, "ts": "2026-12-02T10:00:01.870Z", "session_id": "s-undo", "turn_id": "t-0001", "data": {"call_id": "call-03", "name": "calculate_total", "status": "started", "args": {"draft_id": "d-0001"}}}
+{"v": 1, "type": "tool", "seq": 10, "ts": "2026-12-02T10:00:01.960Z", "session_id": "s-undo", "turn_id": "t-0001", "data": {"call_id": "call-03", "name": "calculate_total", "status": "finished", "ms": 90, "result_summary": "Total 30.00"}}
+{"v": 1, "type": "draft", "seq": 11, "ts": "2026-12-02T10:00:01.980Z", "session_id": "s-undo", "turn_id": "t-0001", "data": {"draft_id": "d-0001", "intent": "sale", "customer": {"id": "c-sharma", "name": "Sharma ji", "due": "120.00", "credit_limit": "1000.00"}, "items": [{"product_id": "p-amul-500", "name": "Amul milk 500 ml", "qty": 1, "unit_price": "30.00", "line_total": "30.00"}], "total": "30.00", "payment": "cash", "missing": [], "status": "ready_for_readback"}}
+{"v": 1, "type": "readback", "seq": 12, "ts": "2026-12-02T10:00:02.000Z", "session_id": "s-undo", "turn_id": "t-0001", "data": {"draft_id": "d-0001", "text": "₹30 cash, theek hai?", "total": "30.00", "payment": "cash"}}
+{"v": 1, "type": "turn", "seq": 13, "ts": "2026-12-02T10:00:02.300Z", "session_id": "s-undo", "turn_id": "t-0001", "data": {"phase": "agent_started", "latency_ms": 1020}}
+{"v": 1, "type": "transcript", "seq": 14, "ts": "2026-12-02T10:00:02.600Z", "session_id": "s-undo", "turn_id": "t-0001", "data": {"speaker": "agent", "text": "Sharma ji, ek Amul doodh, ₹30 cash. Theek hai?", "final": true}}
+{"v": 1, "type": "turn", "seq": 15, "ts": "2026-12-02T10:00:03.500Z", "session_id": "s-undo", "turn_id": "t-0001", "data": {"phase": "agent_ended"}}
+{"v": 1, "type": "turn", "seq": 16, "ts": "2026-12-02T10:00:03.800Z", "session_id": "s-undo", "turn_id": "t-0002", "data": {"phase": "user_started"}}
+{"v": 1, "type": "transcript", "seq": 17, "ts": "2026-12-02T10:00:04.400Z", "session_id": "s-undo", "turn_id": "t-0002", "data": {"speaker": "user", "text": "Haan", "final": true}}
+{"v": 1, "type": "turn", "seq": 18, "ts": "2026-12-02T10:00:04.600Z", "session_id": "s-undo", "turn_id": "t-0002", "data": {"phase": "user_ended"}}
+{"v": 1, "type": "tool", "seq": 19, "ts": "2026-12-02T10:00:04.750Z", "session_id": "s-undo", "turn_id": "t-0002", "data": {"call_id": "call-04", "name": "check_rules", "status": "started", "args": {"draft_id": "d-0001"}}}
+{"v": 1, "type": "tool", "seq": 20, "ts": "2026-12-02T10:00:04.830Z", "session_id": "s-undo", "turn_id": "t-0002", "data": {"call_id": "call-04", "name": "check_rules", "status": "finished", "ms": 80, "result_summary": "All rules pass"}}
+{"v": 1, "type": "tool", "seq": 21, "ts": "2026-12-02T10:00:04.980Z", "session_id": "s-undo", "turn_id": "t-0002", "data": {"call_id": "call-05", "name": "commit", "status": "started", "args": {"draft_id": "d-0001"}}}
+{"v": 1, "type": "tool", "seq": 22, "ts": "2026-12-02T10:00:05.180Z", "session_id": "s-undo", "turn_id": "t-0002", "data": {"call_id": "call-05", "name": "commit", "status": "finished", "ms": 200, "result_summary": "Saved as txn-0051"}}
+{"v": 1, "type": "saved", "seq": 23, "ts": "2026-12-02T10:00:05.200Z", "session_id": "s-undo", "turn_id": "t-0002", "data": {"draft_id": "d-0001", "txn_id": "txn-0051", "total": "30.00", "payment": "cash", "customer_balance": "120.00", "warnings": []}}
+{"v": 1, "type": "draft", "seq": 24, "ts": "2026-12-02T10:00:05.220Z", "session_id": "s-undo", "turn_id": "t-0002", "data": null}
+{"v": 1, "type": "turn", "seq": 25, "ts": "2026-12-02T10:00:05.520Z", "session_id": "s-undo", "turn_id": "t-0002", "data": {"phase": "agent_started", "latency_ms": 870}}
+{"v": 1, "type": "transcript", "seq": 26, "ts": "2026-12-02T10:00:05.820Z", "session_id": "s-undo", "turn_id": "t-0002", "data": {"speaker": "agent", "text": "Likh diya, ₹30 cash.", "final": true}}
+{"v": 1, "type": "turn", "seq": 27, "ts": "2026-12-02T10:00:06.720Z", "session_id": "s-undo", "turn_id": "t-0002", "data": {"phase": "agent_ended"}}
+{"v": 1, "type": "turn", "seq": 28, "ts": "2026-12-02T10:00:07.020Z", "session_id": "s-undo", "turn_id": "t-0003", "data": {"phase": "user_started"}}
+{"v": 1, "type": "transcript", "seq": 29, "ts": "2026-12-02T10:00:07.920Z", "session_id": "s-undo", "turn_id": "t-0003", "data": {"speaker": "user", "text": "अरे गलत हो गया, हटा दो", "final": true}}
+{"v": 1, "type": "turn", "seq": 30, "ts": "2026-12-02T10:00:08.120Z", "session_id": "s-undo", "turn_id": "t-0003", "data": {"phase": "user_ended"}}
+{"v": 1, "type": "tool", "seq": 31, "ts": "2026-12-02T10:00:08.270Z", "session_id": "s-undo", "turn_id": "t-0003", "data": {"call_id": "call-06", "name": "undo_last", "status": "started", "args": {}}}
+{"v": 1, "type": "tool", "seq": 32, "ts": "2026-12-02T10:00:08.410Z", "session_id": "s-undo", "turn_id": "t-0003", "data": {"call_id": "call-06", "name": "undo_last", "status": "finished", "ms": 140, "result_summary": "Removed txn-0051"}}
+{"v": 1, "type": "undone", "seq": 33, "ts": "2026-12-02T10:00:08.430Z", "session_id": "s-undo", "turn_id": "t-0003", "data": {"txn_id": "txn-0051", "total": "30.00"}}
+{"v": 1, "type": "turn", "seq": 34, "ts": "2026-12-02T10:00:08.730Z", "session_id": "s-undo", "turn_id": "t-0003", "data": {"phase": "agent_started", "latency_ms": 940}}
+{"v": 1, "type": "transcript", "seq": 35, "ts": "2026-12-02T10:00:09.030Z", "session_id": "s-undo", "turn_id": "t-0003", "data": {"speaker": "agent", "text": "Theek hai, ₹30 wali entry hata di.", "final": true}}
+{"v": 1, "type": "turn", "seq": 36, "ts": "2026-12-02T10:00:09.930Z", "session_id": "s-undo", "turn_id": "t-0003", "data": {"phase": "agent_ended"}}
+{"v": 1, "type": "session", "seq": 37, "ts": "2026-12-02T10:00:11.430Z", "session_id": "s-undo", "turn_id": null, "data": {"state": "ended", "role": "owner", "language": "hi"}}

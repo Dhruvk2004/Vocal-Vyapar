@@ -1,0 +1,21 @@
+{"v": 1, "type": "session", "seq": 1, "ts": "2026-12-02T10:00:00.000Z", "session_id": "s-payment", "turn_id": null, "data": {"state": "ready", "role": "owner", "language": "te"}}
+{"v": 1, "type": "turn", "seq": 2, "ts": "2026-12-02T10:00:00.300Z", "session_id": "s-payment", "turn_id": "t-0001", "data": {"phase": "user_started"}}
+{"v": 1, "type": "transcript", "seq": 3, "ts": "2026-12-02T10:00:00.900Z", "session_id": "s-payment", "turn_id": "t-0001", "data": {"speaker": "user", "text": "లక్ష్మి గారు 200 కట్టారు", "final": true}}
+{"v": 1, "type": "turn", "seq": 4, "ts": "2026-12-02T10:00:01.100Z", "session_id": "s-payment", "turn_id": "t-0001", "data": {"phase": "user_ended"}}
+{"v": 1, "type": "tool", "seq": 5, "ts": "2026-12-02T10:00:01.250Z", "session_id": "s-payment", "turn_id": "t-0001", "data": {"call_id": "call-01", "name": "lookup_customer", "status": "started", "args": {"name": "Lakshmi garu"}}}
+{"v": 1, "type": "tool", "seq": 6, "ts": "2026-12-02T10:00:01.415Z", "session_id": "s-payment", "turn_id": "t-0001", "data": {"call_id": "call-01", "name": "lookup_customer", "status": "finished", "ms": 165, "result_summary": "1 match: Lakshmi garu"}}
+{"v": 1, "type": "draft", "seq": 7, "ts": "2026-12-02T10:00:01.435Z", "session_id": "s-payment", "turn_id": "t-0001", "data": {"draft_id": "d-0001", "intent": "payment", "customer": {"id": "c-lakshmi", "name": "Lakshmi garu", "due": "550.00", "credit_limit": "800.00"}, "items": [], "total": "200.00", "payment": "cash", "missing": [], "status": "ready_for_readback"}}
+{"v": 1, "type": "readback", "seq": 8, "ts": "2026-12-02T10:00:01.455Z", "session_id": "s-payment", "turn_id": "t-0001", "data": {"draft_id": "d-0001", "text": "₹200 జమ, సరేనా?", "total": "200.00", "payment": "cash"}}
+{"v": 1, "type": "turn", "seq": 9, "ts": "2026-12-02T10:00:01.755Z", "session_id": "s-payment", "turn_id": "t-0001", "data": {"phase": "agent_started", "latency_ms": 1030}}
+{"v": 1, "type": "transcript", "seq": 10, "ts": "2026-12-02T10:00:02.055Z", "session_id": "s-payment", "turn_id": "t-0001", "data": {"speaker": "agent", "text": "లక్ష్మి గారు, ₹200 జమ చేయనా?", "final": true}}
+{"v": 1, "type": "turn", "seq": 11, "ts": "2026-12-02T10:00:02.955Z", "session_id": "s-payment", "turn_id": "t-0001", "data": {"phase": "agent_ended"}}
+{"v": 1, "type": "turn", "seq": 12, "ts": "2026-12-02T10:00:03.255Z", "session_id": "s-payment", "turn_id": "t-0002", "data": {"phase": "user_started"}}
+{"v": 1, "type": "transcript", "seq": 13, "ts": "2026-12-02T10:00:03.855Z", "session_id": "s-payment", "turn_id": "t-0002", "data": {"speaker": "user", "text": "అవును", "final": true}}
+{"v": 1, "type": "turn", "seq": 14, "ts": "2026-12-02T10:00:04.055Z", "session_id": "s-payment", "turn_id": "t-0002", "data": {"phase": "user_ended"}}
+{"v": 1, "type": "tool", "seq": 15, "ts": "2026-12-02T10:00:04.205Z", "session_id": "s-payment", "turn_id": "t-0002", "data": {"call_id": "call-02", "name": "commit", "status": "started", "args": {"draft_id": "d-0001"}}}
+{"v": 1, "type": "tool", "seq": 16, "ts": "2026-12-02T10:00:04.395Z", "session_id": "s-payment", "turn_id": "t-0002", "data": {"call_id": "call-02", "name": "commit", "status": "finished", "ms": 190, "result_summary": "Saved as txn-0080"}}
+{"v": 1, "type": "saved", "seq": 17, "ts": "2026-12-02T10:00:04.415Z", "session_id": "s-payment", "turn_id": "t-0002", "data": {"draft_id": "d-0001", "txn_id": "txn-0080", "total": "200.00", "payment": "cash", "customer_balance": "350.00", "warnings": []}}
+{"v": 1, "type": "draft", "seq": 18, "ts": "2026-12-02T10:00:04.435Z", "session_id": "s-payment", "turn_id": "t-0002", "data": null}
+{"v": 1, "type": "turn", "seq": 19, "ts": "2026-12-02T10:00:04.735Z", "session_id": "s-payment", "turn_id": "t-0002", "data": {"phase": "agent_started", "latency_ms": 860}}
+{"v": 1, "type": "transcript", "seq": 20, "ts": "2026-12-02T10:00:05.035Z", "session_id": "s-payment", "turn_id": "t-0002", "data": {"speaker": "agent", "text": "జమ చేశాను. ఇంకా ₹350 బాకీ.", "final": true}}
+{"v": 1, "type": "turn", "seq": 21, "ts": "2026-12-02T10:00:05.935Z", "session_id": "s-payment", "turn_id": "t-0002", "data": {"phase": "agent_ended"}}
