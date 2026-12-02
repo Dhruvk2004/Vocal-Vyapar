@@ -44,7 +44,11 @@ void main() {
       find.text('Malik ne haan bol diya. ₹90 udhaar likh diya.'),
       findsOneWidget,
     );
-    expect(find.text('Customer: ?'), findsOneWidget, reason: 'card cleared');
+    expect(
+      find.text('Owner approved · Saved'),
+      findsOneWidget,
+      reason: 'the finished sale stays on the card',
+    );
     expect(find.text('Helper'), findsOneWidget);
   });
 
