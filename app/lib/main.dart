@@ -1,6 +1,7 @@
 // Counter app entry point (owner: Dhruv). Screens are built only for states that contract-1 events drive.
 import 'package:flutter/material.dart';
 
+import 'screens/replay/replay_screens.dart';
 import 'theme/font_licenses.dart';
 import 'theme/saaf_theme.dart';
 
@@ -17,7 +18,8 @@ class VocalVyaparApp extends StatelessWidget {
     return MaterialApp(
       title: 'Vocal Vyapar',
       theme: buildSaafTheme(),
-      home: const Scaffold(body: Center(child: Text('Vocal Vyapar'))),
+      // Replay mode until sign-in (P1, PR 6) and the LiveKit call (P2) exist.
+      home: const ReplayPickerScreen(),
     );
   }
 }
