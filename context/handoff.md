@@ -104,6 +104,7 @@ Stop the Compute Engine VM when nobody is testing. Create no resource that isn't
 | 2026-12-02 | **R18: pass marks.** Right customer and exact total in every language; stops within ~0.5 s of a barge-in; no false interruptions in noisy runs; **saves on a spoken yes in every language (haan / aamaa, sari / avunu, sare / yes…) and never on a no or anything unclear**; latency as median and worst per scenario | Dhruv + team | Answers Q12; the judges' four asks plus transaction safety |
 | 2026-12-02 | **R19:** Tamil and Telugu speakers are found for testing and the video by the team; not a design question | Dhruv | Closes Q11 |
 | 2026-12-02 | **R20:** Dhruv checks the prototype-stage judging criteria and updates `README.md` | Dhruv | Closes Q10 |
+| 2026-12-02 | **R21: the seed links the owner by Firebase uid**, not by email. The owner account is created once in Firebase, its uid goes in the seed's owner membership row; every other account becomes a helper through the shop code. No owner sign-up or "create a shop" flow (D24 kept as is) | Dhruv | Nobody can become owner by signing up first with the owner's email |
 
 ## Open questions
 

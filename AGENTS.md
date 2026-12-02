@@ -153,6 +153,8 @@ the timer pauses while an approval is pending (R6). The next mic tap gets a new 
 
 Customers with spoken aliases (Sharma ji, Meena didi…), products with aliases (Parle-G…), prices, credit
 limits, stock. Prompts, fixtures and the demo script use exactly these names. Planned path: `contracts/seed/`.
+The owner is linked **by Firebase uid** (R21): the owner account is created once in Firebase (sign-up in the app or the
+Firebase console), its uid goes in the seed's owner membership row, and nothing links by email.
 
 ## Work split
 
@@ -269,7 +271,7 @@ each run **quiet and with shop noise played from a speaker**, by everyone, every
 - [ ] Shop code (contract 3): 6 characters, capital letters and digits, on the shop and in the seed; `POST /shops/join`
       with a limit on wrong attempts (429)
 - [ ] Sign-in (D24): users and shop memberships in the schema with **one membership per account** (one role, one shop);
-      the owner's account linked to the demo shop in the seed; every route and the token endpoint check the Firebase ID
+      the owner's account linked to the demo shop in the seed by its Firebase uid (R21); every route and the token endpoint check the Firebase ID
       token and read role and shop from the membership, never from the request
 - [ ] `GET /me` and **`POST /livekit/token`** exactly as contract 3 describes (R5): new room per sitting, agent dispatch
       with metadata, microphone only, 10-minute expiry, per-user limit, LiveKit secrets from Secret Manager
