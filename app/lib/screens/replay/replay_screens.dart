@@ -10,19 +10,30 @@ import '../../events/agent_event_source.dart';
 import '../../events/replay_event_source.dart';
 import '../../state/call_controller.dart';
 import '../../theme/saaf_tokens.dart';
+import '../../language/call_language.dart';
 import '../account/account_card.dart';
 import '../counter/counter_screen.dart';
+import '../language/language_picker_screen.dart';
 
 class ReplayPickerScreen extends StatelessWidget {
-  const ReplayPickerScreen({super.key, this.me, this.onSignOut});
+  const ReplayPickerScreen({
+    super.key,
+    this.me,
+    this.onSignOut,
+    this.languages,
+  });
 
   /// The signed-in account's shop and role (`GET /me`). Null in tests of replay alone.
   final Me? me;
   final VoidCallback? onSignOut;
 
+  /// The agent's starting language, changeable here (not during the call, R7).
+  final LanguageController? languages;
+
   @override
   Widget build(BuildContext context) {
     final me = this.me;
+    final languages = this.languages;
     return Scaffold(
       appBar: AppBar(
         title: Text('Replay a recorded call', style: SaafType.title),
@@ -40,7 +51,11 @@ class ReplayPickerScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
         children: [
-          if (me != null) ...[AccountCard(me: me), const SizedBox(height: 16)],
+          if (me != null) ...[AccountCard(me: me), const SizedBox(height: 12)],
+          if (languages != null) ...[
+            LanguageRow(languages: languages),
+            const SizedBox(height: 16),
+          ],
           for (final replay in Replay.values) ...[
             Card(
               child: ListTile(
