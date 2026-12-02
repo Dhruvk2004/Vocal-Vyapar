@@ -69,11 +69,21 @@ class AgentEvent {
 /// for the same session. Returns false for events the app must ignore.
 class EventSequencer {
   final Map<String, int> _lastSeq = {};
+  final Set<String> _replaced = {};
+  String? _current;
 
+  /// True when [event] should be applied: its `seq` is higher than the last one applied for its
+  /// session, and its session hasn't been replaced. A new `session_id` (the worker restarted)
+  /// replaces the one before, so a late event from the old session can't change the screen.
   bool accept(AgentEvent event) {
-    final last = _lastSeq[event.sessionId] ?? 0;
+    final id = event.sessionId;
+    if (_replaced.contains(id)) return false;
+    final last = _lastSeq[id] ?? 0;
     if (event.seq <= last) return false;
-    _lastSeq[event.sessionId] = event.seq;
+    final current = _current;
+    if (current != null && current != id) _replaced.add(current);
+    _current = id;
+    _lastSeq[id] = event.seq;
     return true;
   }
 }

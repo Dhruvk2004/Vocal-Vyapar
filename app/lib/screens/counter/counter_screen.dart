@@ -149,7 +149,7 @@ class _CounterScreenState extends State<CounterScreen> {
                     state: s,
                     action: widget.headerAction,
                   ),
-                  if (s.status == SessionStatus.reconnecting)
+                  if (s.liveStatus == SessionStatus.reconnecting)
                     const ReconnectingStrip(),
                   if (s.showErrorScreen)
                     Expanded(
@@ -201,7 +201,7 @@ class _CounterScreenState extends State<CounterScreen> {
             Expanded(
               child: ConversationView(
                 lines: s.lines,
-                ready: s.status == SessionStatus.ready,
+                ready: s.liveStatus == SessionStatus.ready,
               ),
             ),
             if (s.tools.isNotEmpty)
@@ -225,7 +225,7 @@ class _CounterScreenState extends State<CounterScreen> {
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 18),
       child: Center(
         child: MicOrb(
-          status: s.status,
+          status: s.liveStatus,
           orb: s.orb,
           muted: widget.micMuted.value,
           onToggleMute: () => widget.micMuted.value = !widget.micMuted.value,
@@ -244,7 +244,7 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (Color dot, String dotLabel) = switch (state.status) {
+    final (Color dot, String dotLabel) = switch (state.liveStatus) {
       SessionStatus.ready => (SaafColors.green, 'Online'),
       SessionStatus.reconnecting => (SaafColors.amber, 'Reconnecting'),
       _ => (SaafColors.frame, 'Offline'),
@@ -300,7 +300,7 @@ class ActivityRow extends StatelessWidget {
   final CallState state;
 
   String get activity {
-    switch (state.status) {
+    switch (state.liveStatus) {
       case SessionStatus.notJoined:
         return 'Getting the agent ready…';
       case SessionStatus.reconnecting:

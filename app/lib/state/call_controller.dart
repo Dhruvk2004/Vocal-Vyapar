@@ -31,6 +31,15 @@ class CallController extends ChangeNotifier {
   /// The app joined a room: the idle count starts.
   void joined() => leaveRule.joined(_clock());
 
+  /// The phone's connection to the room dropped ([down] true) or came back. While down, the
+  /// screen shows "Reconnecting" and the mic is off. When it's back, the worker resends the session,
+  /// the draft and any pending approval (contract 1, section 4), and those replace what is shown.
+  void setLinkDown(bool down) {
+    if (_state.linkDown == down) return;
+    _state = _state.copyWith(linkDown: down);
+    notifyListeners();
+  }
+
   /// The app left the room: the next mic tap starts a fresh sitting with a clean screen.
   void left() {
     leaveRule.left();
