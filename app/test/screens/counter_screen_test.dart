@@ -153,7 +153,8 @@ void main() {
     });
 
     testWidgets('failed and cancelled steps say so', (tester) async {
-      await pumpCounter(tester, playedUpTo(rec[Replay.errors]!, 9999));
+      // Just before the error that ends the call (seq 21) hides the log.
+      await pumpCounter(tester, playedUpTo(rec[Replay.errors]!, 20));
       await tester.tap(find.text('What the agent did'));
       await tester.pump();
       expect(

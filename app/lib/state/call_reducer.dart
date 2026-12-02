@@ -45,6 +45,10 @@ CallState reduceCallState(CallState state, AgentEvent event) {
         },
         lastLatencyMs: latency,
         latencies: latency == null ? null : [...state.latencies, latency],
+        // A recoverable warning stays until the shopkeeper speaks again.
+        error: phase == 'user_started' && (state.error?.recoverable ?? false)
+            ? () => null
+            : null,
       );
 
     case AgentEventType.tool:
@@ -57,9 +61,12 @@ CallState reduceCallState(CallState state, AgentEvent event) {
           draft != null &&
           draft.status == 'ready_for_readback' &&
           draft.draftId == state.readback?.draftId;
+      // A new sale on the card replaces the finished one.
+      final newSale = draft != null && draft.draftId != state.outcome?.draftId;
       return state.copyWith(
         draft: () => draft,
         readback: keepReadback ? null : () => null,
+        outcome: newSale ? () => null : null,
       );
 
     case AgentEventType.readback:
@@ -73,27 +80,45 @@ CallState reduceCallState(CallState state, AgentEvent event) {
       );
 
     case AgentEventType.saved:
+      final saved = SavedEntry(
+        draftId: data!['draft_id'] as String,
+        txnId: data['txn_id'] as String,
+        total: data['total'] as String,
+        payment: data['payment'] as String,
+        customerBalance: data['customer_balance'] as String?,
+        warnings: (data['warnings'] as List).cast<String>(),
+      );
       return state.copyWith(
         readback: () => null,
         undone: () => null,
-        saved: () => SavedEntry(
-          draftId: data!['draft_id'] as String,
-          txnId: data['txn_id'] as String,
-          total: data['total'] as String,
-          payment: data['payment'] as String,
-          customerBalance: data['customer_balance'] as String?,
-          warnings: (data['warnings'] as List).cast<String>(),
+        saved: () => saved,
+        outcome: () => SavedOutcome(
+          draftId: saved.draftId,
+          bill: _billFor(state, saved.draftId),
+          saved: saved,
+          approvedByOwner:
+              state.approval?.draftId == saved.draftId &&
+              state.approval?.status == 'approved',
         ),
       );
-
     case AgentEventType.approval:
+      final approval = ApprovalInfo(
+        approvalId: data!['approval_id'] as String,
+        draftId: data['draft_id'] as String,
+        status: data['status'] as String,
+        reason: data['reason'] as String,
+      );
+      final notSaved =
+          approval.status == 'rejected' || approval.status == 'expired';
       return state.copyWith(
-        approval: () => ApprovalInfo(
-          approvalId: data!['approval_id'] as String,
-          draftId: data['draft_id'] as String,
-          status: data['status'] as String,
-          reason: data['reason'] as String,
-        ),
+        approval: () => approval,
+        outcome: notSaved
+            ? () => NotSavedOutcome(
+                draftId: approval.draftId,
+                bill: _billFor(state, approval.draftId),
+                approval: approval,
+              )
+            : null,
       );
 
     case AgentEventType.interrupted:
@@ -104,9 +129,18 @@ CallState reduceCallState(CallState state, AgentEvent event) {
 
     case AgentEventType.undone:
       final txnId = data!['txn_id'] as String;
+      final undone = UndoneEntry(txnId: txnId, total: data['total'] as String);
+      // Keep the bill only when the undone entry is the one the card shows.
+      final shown = state.outcome;
+      final sameEntry = shown is SavedOutcome && shown.saved.txnId == txnId;
       return state.copyWith(
-        undone: () => UndoneEntry(txnId: txnId, total: data['total'] as String),
+        undone: () => undone,
         saved: state.saved?.txnId == txnId ? () => null : null,
+        outcome: () => UndoneOutcome(
+          draftId: sameEntry ? shown.draftId : txnId,
+          bill: sameEntry ? shown.bill : null,
+          undone: undone,
+        ),
       );
 
     case AgentEventType.error:
@@ -119,6 +153,10 @@ CallState reduceCallState(CallState state, AgentEvent event) {
       );
   }
 }
+
+/// The draft snapshot of [draftId], if the card still holds it.
+DraftSnapshot? _billFor(CallState state, String draftId) =>
+    state.draft?.draftId == draftId ? state.draft : null;
 
 /// A non-final line replaces the previous non-final line of the same speaker in the same turn;
 /// the final line replaces it too. Anything else is a new line.

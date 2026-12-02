@@ -107,6 +107,7 @@ class _ReplayCallPageState extends State<ReplayCallPage> {
     return CounterScreen(
       controller: _controller,
       micMuted: _micMuted,
+      onRetry: _play,
       headerAction: IconButton(
         tooltip: 'Play again',
         icon: const Icon(Icons.replay, color: SaafColors.blueText),

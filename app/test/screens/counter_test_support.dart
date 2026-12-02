@@ -21,18 +21,44 @@ Future<ValueNotifier<bool>> pumpCounter(
   CallController controller, {
   Size size = const Size(390, 844),
   bool muted = false,
+  VoidCallback? onRetry,
+
+  /// Push the counter over a plain first page, so leaving it can be tested.
+  bool pushed = false,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final micMuted = ValueNotifier(muted);
   addTearDown(micMuted.dispose);
+  Widget counter() => CounterScreen(
+    controller: controller,
+    micMuted: micMuted,
+    onRetry: onRetry,
+  );
   await tester.pumpWidget(
     MaterialApp(
       debugShowCheckedModeBanner: false,
       theme: buildSaafTheme(),
-      home: CounterScreen(controller: controller, micMuted: micMuted),
+      home: pushed
+          ? Builder(
+              builder: (context) => Scaffold(
+                body: Center(
+                  child: TextButton(
+                    onPressed: () => Navigator.of(
+                      context,
+                    ).push(MaterialPageRoute<void>(builder: (_) => counter())),
+                    child: const Text('First page'),
+                  ),
+                ),
+              ),
+            )
+          : counter(),
     ),
   );
+  if (pushed) {
+    await tester.tap(find.text('First page'));
+    await tester.pumpAndSettle();
+  }
   return micMuted;
 }
