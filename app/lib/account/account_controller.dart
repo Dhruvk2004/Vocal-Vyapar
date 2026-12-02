@@ -1,0 +1,161 @@
+// Where the account stands, and the screen that goes with it (owner: Dhruv):
+// signed out → sign-in; signed in with no shop → shop code; member → the app, with the shop name
+// and role from `GET /me` (D24, contract 3). Every message the account screens show is here.
+import 'package:flutter/foundation.dart';
+
+import 'account_api.dart';
+import 'auth_service.dart';
+
+enum AccountStatus {
+  /// Checking for a saved sign-in (splash, S01).
+  starting,
+  signedOut,
+
+  /// Signed in; asking the Ledger API which shop this account belongs to.
+  loadingShop,
+
+  /// Signed in but in no shop yet: a helper enters the owner's code (S02).
+  needsShopCode,
+
+  /// In a shop; [AccountController.me] says which and in what role.
+  ready,
+
+  /// The Ledger API didn't answer. Retry or sign out.
+  failed,
+
+  /// The server won't let this account in here (it already belongs to a shop).
+  refused,
+}
+
+class AccountController extends ChangeNotifier {
+  AccountController({required this.auth, required this.api});
+
+  final AuthService auth;
+  final AccountApi api;
+
+  AccountStatus _status = AccountStatus.starting;
+  AccountStatus get status => _status;
+
+  Me? _me;
+
+  /// Who this account is in which shop, from the server. Set only when [status] is ready.
+  Me? get me => _me;
+
+  /// Why the account is [AccountStatus.failed] or [AccountStatus.refused], or why it was signed
+  /// out (shown once on the sign-in screen).
+  String? _notice;
+  String? get notice => _notice;
+
+  String? get email => auth.currentUser?.email;
+
+  static const unreachableMessage =
+      'Couldn’t reach the shop server. Check the internet and try again.';
+
+  void _set(AccountStatus status, {Me? me, String? notice}) {
+    _status = status;
+    _me = me;
+    _notice = notice;
+    notifyListeners();
+  }
+
+  /// Picks up a saved sign-in, if any.
+  Future<void> start() async {
+    if (auth.currentUser == null) {
+      _set(AccountStatus.signedOut);
+    } else {
+      await _loadShop();
+    }
+  }
+
+  /// Email sign-in. Returns the message to show, or null once signed in.
+  Future<String?> signIn(String email, String password) =>
+      _authenticate(() => auth.signInWithEmail(email, password));
+
+  Future<String?> signUp(String email, String password) =>
+      _authenticate(() => auth.signUpWithEmail(email, password));
+
+  Future<String?> signInWithGoogle() =>
+      _authenticate(() => auth.signInWithGoogle());
+
+  Future<String?> _authenticate(Future<AuthUser?> Function() call) async {
+    try {
+      final user = await call();
+      if (user == null) return null; // closed the Google sheet
+    } on AuthException catch (e) {
+      return e.message;
+    }
+    await _loadShop();
+    return null;
+  }
+
+  /// Returns the message to show either way.
+  Future<String> sendPasswordReset(String email) async {
+    try {
+      await auth.sendPasswordReset(email.trim());
+      return 'If ${email.trim()} has an account, a reset link is on its way.';
+    } on AuthException catch (e) {
+      return e.message;
+    }
+  }
+
+  /// Joins a shop as a helper. Returns the message for the code field, or null once joined.
+  Future<String?> joinShop(String typed) async {
+    final code = ShopCode.normalize(typed);
+    if (!ShopCode.isValid(code)) {
+      return 'Enter the ${ShopCode.length}-character code: capital letters and digits.';
+    }
+    try {
+      await api.joinShop(code);
+    } on AccountApiException catch (e) {
+      switch (e.code) {
+        case 'wrong_code':
+          return 'That code doesn’t match a shop. Check it with the owner.';
+        case 'too_many_tries':
+          return 'Too many wrong codes. Wait a few minutes, then try again.';
+        case 'already_member':
+          _set(
+            AccountStatus.refused,
+            notice:
+                'This account already belongs to a shop. One account works in one shop only.',
+          );
+          return null;
+        case 'unauthenticated':
+          await _signedOutByServer();
+          return null;
+        default:
+          return unreachableMessage;
+      }
+    }
+    // The role comes from the server's answer, not from having typed a code.
+    await _loadShop();
+    return null;
+  }
+
+  Future<void> retry() => _loadShop();
+
+  Future<void> signOut() async {
+    await auth.signOut();
+    _set(AccountStatus.signedOut);
+  }
+
+  Future<void> _loadShop() async {
+    _set(AccountStatus.loadingShop);
+    try {
+      _set(AccountStatus.ready, me: await api.me());
+    } on AccountApiException catch (e) {
+      switch (e.code) {
+        case 'not_member':
+          _set(AccountStatus.needsShopCode);
+        case 'unauthenticated':
+          await _signedOutByServer();
+        default:
+          _set(AccountStatus.failed, notice: unreachableMessage);
+      }
+    }
+  }
+
+  Future<void> _signedOutByServer() async {
+    await auth.signOut();
+    _set(AccountStatus.signedOut, notice: 'Please sign in again.');
+  }
+}
