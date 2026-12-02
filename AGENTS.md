@@ -84,6 +84,22 @@ Decided by Dhruv or the team, 24 Nov to 2 Dec (full reasons in `context/handoff.
 - C writes the request/response models there; FastAPI's `/openapi.json` **is** the contract. B writes Gemini's
   tool declarations from it. Read endpoints for the app's screens are added the same way.
 
+**Read endpoints the app's screens need (A → C, 2 Dec).** `GET`, signed in (contract 3), always for the caller's own
+shop (from the membership, never a shop id in the request). Money as decimal strings; the app shows them as sent and
+adds nothing up. Paths and exact field names are Khushbu's call; these are the fields each screen shows:
+
+| Screen | Who sees it | Fields |
+|---|---|---|
+| Today's entries (S03, S04, S29) | owner + helper | per entry: time, customer, items (name, qty), amount, cash/credit, entered by, status (saved, pending, rejected, undone) |
+| Today summary (S04) | owner | sales today, total due, number of customers with dues |
+| Bill (S23) | owner + helper | shop name, customer, time, entered by, items with qty, unit price and line total, bill total, payment, previous due, this credit, total due |
+| Credit list (S26) | owner | total due, number of customers with dues, number over their limit; per customer: name, due, limit, over by, received today |
+| Stock list (S27) | owner | per product: name, qty left (can be negative), reorder level, status (ok, low, out) |
+| Approval detail (S20) | owner | helper's name, reason, held since, customer, limit, previous due, this credit, new due, over by, items, status (`GET /approvals/{id}`, contract 4) |
+| Customer ledger (S28, optional, build last) | owner | per entry: time, type (sale, payment, undo), amount, items, entered by, approved by, running due |
+
+The shop code for the owner's share card (S04) comes in `GET /me`, for owners only.
+
 ### 3. Join details and sign-in (C → A, C → B): **SETTLED 2 Dec (R1–R6), owner C, approvers A and B**
 
 Every Ledger API call from the app sends `Authorization: Bearer <Firebase ID token>` (R4). The server checks it and
@@ -91,7 +107,7 @@ reads role and shop from the account's membership row (D24), never from the requ
 
 | Route (in the Ledger API, D25) | App sends | Server returns |
 |---|---|---|
-| `GET /me` | nothing | `{user_id, role: "owner"\|"helper", shop_id, shop_name}`; 404 `not_member` if the account has no shop yet (creates the user row on first call) |
+| `GET /me` | nothing | `{user_id, role: "owner"\|"helper", shop_id, shop_name, shop_code?}` (`shop_code` for owners only); 404 `not_member` if the account has no shop yet (creates the user row on first call) |
 | `POST /shops/join` | `{code}` (6 characters, capital letters and digits) | `{shop_id, shop_name, role: "helper"}`; errors `wrong_code` 404, `already_member` 409, `too_many_tries` 429 |
 | `POST /livekit/token` | `{language: "hi"\|"ta"\|"te"\|"en"}` | `{url, token, room}` |
 
