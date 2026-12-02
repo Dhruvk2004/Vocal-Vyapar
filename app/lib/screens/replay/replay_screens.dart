@@ -5,46 +5,66 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../account/account_api.dart';
 import '../../events/agent_event_source.dart';
 import '../../events/replay_event_source.dart';
 import '../../state/call_controller.dart';
 import '../../theme/saaf_tokens.dart';
+import '../account/account_card.dart';
 import '../counter/counter_screen.dart';
 
 class ReplayPickerScreen extends StatelessWidget {
-  const ReplayPickerScreen({super.key});
+  const ReplayPickerScreen({super.key, this.me, this.onSignOut});
+
+  /// The signed-in account's shop and role (`GET /me`). Null in tests of replay alone.
+  final Me? me;
+  final VoidCallback? onSignOut;
 
   @override
   Widget build(BuildContext context) {
+    final me = this.me;
     return Scaffold(
       appBar: AppBar(
         title: Text('Replay a recorded call', style: SaafType.title),
         backgroundColor: SaafColors.screen,
         surfaceTintColor: SaafColors.screen,
+        actions: [
+          if (onSignOut != null)
+            IconButton(
+              tooltip: 'Sign out',
+              icon: const Icon(Icons.logout, color: SaafColors.textBody),
+              onPressed: onSignOut,
+            ),
+        ],
       ),
-      body: ListView.separated(
+      body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
-        itemCount: Replay.values.length,
-        separatorBuilder: (_, _) => const SizedBox(height: 8),
-        itemBuilder: (context, i) {
-          final replay = Replay.values[i];
-          return Card(
-            child: ListTile(
-              minTileHeight: 64,
-              title: Text(replay.label, style: SaafType.row),
-              subtitle: Text('${replay.fileName}.jsonl', style: SaafType.meta),
-              trailing: const Icon(
-                Icons.play_arrow,
-                color: SaafColors.blueButton,
-              ),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => ReplayCallPage(replay: replay),
+        children: [
+          if (me != null) ...[AccountCard(me: me), const SizedBox(height: 16)],
+          for (final replay in Replay.values) ...[
+            Card(
+              child: ListTile(
+                minTileHeight: 64,
+                title: Text(replay.label, style: SaafType.row),
+                subtitle: Text(
+                  '${replay.fileName}.jsonl',
+                  style: SaafType.meta,
+                ),
+                trailing: const Icon(
+                  Icons.play_arrow,
+                  color: SaafColors.blueButton,
+                ),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) =>
+                        ReplayCallPage(replay: replay, shopName: me?.shopName),
+                  ),
                 ),
               ),
             ),
-          );
-        },
+            const SizedBox(height: 8),
+          ],
+        ],
       ),
     );
   }
@@ -52,9 +72,17 @@ class ReplayPickerScreen extends StatelessWidget {
 
 /// Plays one recording into a fresh [CallController] and shows the counter screen.
 class ReplayCallPage extends StatefulWidget {
-  const ReplayCallPage({super.key, required this.replay, this.wait});
+  const ReplayCallPage({
+    super.key,
+    required this.replay,
+    this.wait,
+    this.shopName,
+  });
 
   final Replay replay;
+
+  /// From `GET /me`, shown in the counter header.
+  final String? shopName;
 
   /// Replaces the real pause between events (tests only).
   final Wait? wait;
@@ -107,6 +135,7 @@ class _ReplayCallPageState extends State<ReplayCallPage> {
     return CounterScreen(
       controller: _controller,
       micMuted: _micMuted,
+      shopName: widget.shopName,
       onRetry: _play,
       headerAction: IconButton(
         tooltip: 'Play again',

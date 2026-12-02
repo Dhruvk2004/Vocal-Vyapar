@@ -96,6 +96,21 @@ ThemeData buildSaafTheme() {
       side: BorderSide.none,
       shape: const StadiumBorder(),
     ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: SaafColors.card,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      labelStyle: SaafType.body.copyWith(color: SaafColors.textMuted),
+      floatingLabelStyle: SaafType.meta.copyWith(color: SaafColors.blueText),
+      helperStyle: SaafType.meta,
+      errorStyle: SaafType.meta.copyWith(color: SaafColors.redText),
+      errorMaxLines: 3,
+      border: _inputBorder(SaafColors.frame, 1),
+      enabledBorder: _inputBorder(SaafColors.frame, 1),
+      focusedBorder: _inputBorder(SaafColors.blueButton, 2),
+      errorBorder: _inputBorder(SaafColors.redButton, 1),
+      focusedErrorBorder: _inputBorder(SaafColors.redButton, 2),
+    ),
     snackBarTheme: SnackBarThemeData(
       backgroundColor: SaafColors.textStrong,
       contentTextStyle: SaafType.body.copyWith(color: SaafColors.screen),
@@ -106,3 +121,9 @@ ThemeData buildSaafTheme() {
     ),
   );
 }
+
+OutlineInputBorder _inputBorder(Color color, double width) =>
+    OutlineInputBorder(
+      borderRadius: BorderRadius.circular(SaafShape.rowRadius),
+      borderSide: BorderSide(color: color, width: width),
+    );

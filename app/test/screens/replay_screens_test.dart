@@ -66,4 +66,20 @@ void main() {
     expect(find.text('Theek hai, ₹30 wali entry hata di.'), findsOneWidget);
     expect(find.text('Session ended'), findsWidgets);
   });
+
+  testWidgets('the shop name from GET /me heads the counter screen', (
+    tester,
+  ) async {
+    await pumpApp(
+      tester,
+      ReplayCallPage(
+        replay: Replay.undo,
+        wait: (_) async {},
+        shopName: 'Sharma Kirana Store',
+      ),
+    );
+    await playThrough(tester);
+    expect(find.text('Sharma Kirana Store'), findsOneWidget);
+    expect(find.text('Vocal Vyapar'), findsNothing);
+  });
 }
