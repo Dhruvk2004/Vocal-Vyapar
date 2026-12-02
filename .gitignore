@@ -12,6 +12,7 @@ firebase_options.dart
 __pycache__/
 *.pyc
 .pytest_cache/
+.pytest-tmp-*/
 
 # Local recordings and generated data
 data/
