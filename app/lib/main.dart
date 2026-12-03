@@ -19,10 +19,12 @@ import 'call/livekit_room_link.dart';
 import 'call/mic_permission.dart';
 import 'events/livekit_room_feed.dart';
 import 'language/call_language.dart';
-import 'state/call_controller.dart';
+import 'ledger/ledger_reads.dart';
+import 'ledger/sample_ledger.dart';
 import 'screens/account/account_gate.dart';
+import 'screens/home/home_screen.dart';
 import 'screens/language/language_picker_screen.dart';
-import 'screens/replay/replay_screens.dart';
+import 'state/call_controller.dart';
 import 'theme/font_licenses.dart';
 import 'theme/saaf_theme.dart';
 
@@ -109,6 +111,9 @@ LiveSitting liveSitting(
   calls: CallController(),
 );
 
+/// No Ledger API reads yet (contract 2): the homes show sample entries, and say so.
+LedgerReads sampleReads(Me me) => SampleLedgerReads(role: me.role);
+
 class VocalVyaparApp extends StatelessWidget {
   const VocalVyaparApp({
     super.key,
@@ -116,6 +121,7 @@ class VocalVyaparApp extends StatelessWidget {
     required this.languages,
     this.demoHint,
     this.newSitting,
+    this.readsFor = sampleReads,
   });
 
   final AccountController account;
@@ -127,6 +133,9 @@ class VocalVyaparApp extends StatelessWidget {
   /// Set when the Ledger API's token route is configured: the live counter.
   final LiveSitting Function()? newSitting;
 
+  /// The homes' data. Sample data until contract 2's read endpoints exist.
+  final LedgerReads Function(Me me) readsFor;
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
@@ -136,14 +145,14 @@ class VocalVyaparApp extends StatelessWidget {
       home: AccountGate(
         account: account,
         demoHint: demoHint,
-        // Signed in and in a shop: pick the language once, then the app: the live counter when the
-        // token route is configured, and replays.
+        // Signed in and in a shop: pick the language once, then the home for the role (R22).
         home: (context, me) => LanguageGate(
           languages: languages,
-          home: ReplayPickerScreen(
+          home: HomeScreen(
             me: me,
-            onSignOut: account.signOut,
+            reads: readsFor(me),
             languages: languages,
+            onSignOut: account.signOut,
             newSitting: newSitting,
           ),
         ),

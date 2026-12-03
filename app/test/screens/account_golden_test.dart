@@ -1,5 +1,5 @@
-// Goldens of the account screens with the real fonts: the splash, sign-in, a wrong shop code,
-// and the owner's home with the shop code to share. Made on macOS; on another OS run
+// Goldens of the account screens with the real fonts: the splash, sign-in and a wrong shop code
+// (the homes are in home_golden_test). Made on macOS; on another OS run
 // `flutter test --update-goldens` before comparing.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -75,12 +75,5 @@ void main() {
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pumpAndSettle();
     await golden('account_shop_code_wrong');
-  });
-
-  testWidgets('owner home with the shop code', (tester) async {
-    final account = await pump(tester);
-    await account.signIn(DemoAccounts.ownerEmail, DemoAccounts.password);
-    await tester.pumpAndSettle();
-    await golden('account_owner_home');
   });
 }

@@ -1,5 +1,6 @@
-// The live counter page on fakes: "Start counter" on the home list, the mic orb starting a
-// sitting, the mic panels, the error panel with Retry, and leaving the page leaving the room.
+// The live counter page on fakes (Start counter on the homes is in home_screen_test): the mic
+// orb starting a sitting, the mic panels, the error panel with Retry, and leaving the page
+// leaving the room.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vocal_vyapar/account/account_api.dart';
@@ -11,7 +12,6 @@ import 'package:vocal_vyapar/screens/counter/call_notices.dart';
 import 'package:vocal_vyapar/screens/counter/counter_screen.dart';
 import 'package:vocal_vyapar/screens/counter/mic_access_panel.dart';
 import 'package:vocal_vyapar/screens/live/live_call_page.dart';
-import 'package:vocal_vyapar/screens/replay/replay_screens.dart';
 import 'package:vocal_vyapar/state/call_controller.dart';
 import 'package:vocal_vyapar/theme/saaf_theme.dart';
 
@@ -62,24 +62,6 @@ void main() {
     await tester.pumpWidget(MaterialApp(theme: buildSaafTheme(), home: home));
     await tester.pumpAndSettle();
   }
-
-  group('home', () {
-    testWidgets('no Start counter without the token route', (tester) async {
-      await pump(tester, const ReplayPickerScreen());
-      expect(find.text('Start counter'), findsNothing);
-      expect(find.text('Replay a recorded call'), findsOneWidget);
-    });
-
-    testWidgets('Start counter opens the counter and joins', (tester) async {
-      await pump(tester, ReplayPickerScreen(newSitting: newSitting));
-      await tester.tap(find.text('Start counter'));
-      await tester.pumpAndSettle();
-
-      expect(find.byType(CounterScreen), findsOneWidget);
-      expect(tokens.asked, [CallLanguage.hi]);
-      expect(links.single.calls, contains('mic true'));
-    });
-  });
 
   testWidgets('when idle, the mic orb starts a sitting', (tester) async {
     await pump(tester, LiveCallPage(newSitting: newSitting, startNow: false));
