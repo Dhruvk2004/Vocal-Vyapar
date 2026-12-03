@@ -81,6 +81,67 @@ class SampleLedgerReads implements LedgerReads {
     ],
   );
 
+  @override
+  Future<List<StockItem>> stockList() async {
+    await _wait();
+    if (role != ShopRole.owner) {
+      throw const LedgerReadException('forbidden');
+    }
+    return stock;
+  }
+
+  /// Amul Taaza oversold by one; water bottles and Maggi below their reorder level.
+  static const stock = [
+    StockItem(
+      name: 'Parle-G',
+      left: '25',
+      reorderLevel: '10',
+      status: StockStatus.ok,
+    ),
+    StockItem(
+      name: 'Water bottle 1L',
+      left: '4',
+      reorderLevel: '6',
+      status: StockStatus.low,
+    ),
+    StockItem(
+      name: 'Rice 5 kg',
+      left: '12',
+      reorderLevel: '4',
+      status: StockStatus.ok,
+    ),
+    StockItem(
+      name: 'Amul Taaza 500ml',
+      left: '-1',
+      reorderLevel: '6',
+      status: StockStatus.out,
+    ),
+    StockItem(
+      name: 'Tata Namak 1kg',
+      left: '9',
+      reorderLevel: '4',
+      status: StockStatus.ok,
+    ),
+    StockItem(
+      name: 'Maggi',
+      left: '5',
+      reorderLevel: '6',
+      status: StockStatus.low,
+    ),
+    StockItem(
+      name: 'Sugar 1 kg',
+      left: '15',
+      reorderLevel: '5',
+      status: StockStatus.ok,
+    ),
+    StockItem(
+      name: 'Lays',
+      left: '20',
+      reorderLevel: '8',
+      status: StockStatus.ok,
+    ),
+  ];
+
   Future<void> _wait() =>
       latency == Duration.zero ? Future.value() : Future.delayed(latency);
 

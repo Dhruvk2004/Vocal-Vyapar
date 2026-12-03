@@ -484,3 +484,125 @@ class SpeakOrb extends StatelessWidget {
     );
   }
 }
+
+/// A small rounded label, with an icon when given.
+class Pill extends StatelessWidget {
+  const Pill({
+    super.key,
+    required this.text,
+    required this.fg,
+    required this.bg,
+    this.icon,
+    this.iconColor,
+  });
+
+  final String text;
+  final Color fg;
+  final Color bg;
+  final IconData? icon;
+  final Color? iconColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final icon = this.icon;
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: icon == null ? 10 : 8,
+        vertical: 2,
+      ),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(SaafShape.chipRadius),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 5,
+        children: [
+          if (icon != null) Icon(icon, size: 16, color: iconColor ?? fg),
+          Flexible(
+            child: Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: SaafType.meta.copyWith(
+                color: fg,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// S26, S27: what to say for this tab ("Got a payment? Say: …"), with a mic that opens the counter.
+class SayHint extends StatelessWidget {
+  const SayHint({
+    super.key,
+    required this.lead,
+    required this.example,
+    required this.label,
+    required this.onSpeak,
+  });
+
+  final String lead;
+  final String example;
+
+  /// The mic's name for screen readers.
+  final String label;
+  final VoidCallback onSpeak;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
+      decoration: BoxDecoration(
+        color: SaafColors.screen,
+        borderRadius: BorderRadius.circular(SaafShape.cardRadius),
+        border: Border.all(color: SaafColors.border),
+      ),
+      child: Row(
+        spacing: 12,
+        children: [
+          Expanded(
+            child: Text.rich(
+              TextSpan(
+                text: '$lead ',
+                children: [
+                  TextSpan(
+                    text: example,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: SaafColors.blueText,
+                    ),
+                  ),
+                ],
+              ),
+              style: SaafType.body.copyWith(fontSize: 15),
+            ),
+          ),
+          Semantics(
+            container: true,
+            button: true,
+            label: label,
+            excludeSemantics: true,
+            child: Material(
+              color: SaafColors.blueButton,
+              shape: const CircleBorder(),
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: onSpeak,
+                child: const SizedBox(
+                  width: 48,
+                  height: 48,
+                  child: Icon(Icons.mic_none, color: SaafColors.screen),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

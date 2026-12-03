@@ -1,5 +1,6 @@
 // The Ledger API's read side for the homes (owner: Dhruv). Fields are the ones AGENTS.md contract 2
-// lists for "Today's entries" (S03, S04, S29), "Today summary" (S04) and "Credit list" (S26); paths and JSON names are
+// lists for "Today's entries" (S03, S04, S29), "Today summary" (S04), "Credit list" (S26) and
+// "Stock list" (S27); paths and JSON names are
 // Khushbu's call, so the HTTP client and its parsing come when contract 2 is merged. Money stays
 // the decimal string the server sent: the app shows it and adds nothing up (rule 3).
 import 'package:flutter/foundation.dart';
@@ -17,6 +18,9 @@ abstract interface class LedgerReads {
 
   /// Owner only: who owes what (S26).
   Future<CreditList> creditList();
+
+  /// Owner only: every product and how much is left (S27).
+  Future<List<StockItem>> stockList();
 }
 
 enum PaymentKind {
@@ -140,6 +144,31 @@ class CreditCustomer {
 
   /// Set when the customer paid something back today.
   final String? receivedToday;
+}
+
+/// From the server; the app never compares quantities itself.
+enum StockStatus { ok, low, out }
+
+/// S27: one product.
+@immutable
+class StockItem {
+  const StockItem({
+    required this.name,
+    required this.left,
+    required this.reorderLevel,
+    required this.status,
+  });
+
+  final String name;
+
+  /// As the server sent it: a whole count or a decimal (loose goods); below zero when more was
+  /// sold than the shop had on record.
+  final String left;
+  final String reorderLevel;
+  final StockStatus status;
+
+  /// Sold more than was on record: the owner should count it again.
+  bool get oversold => left.trim().startsWith('-');
 }
 
 /// Thrown when a read fails; [code] as in contract 3 (`unreachable`, `unauthenticated`, …).

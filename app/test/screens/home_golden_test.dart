@@ -1,6 +1,6 @@
-// Goldens of the two homes (R22) with the real fonts, on sample data: the owner's Today and Credit
-// tabs with the bar, the helper's single home with the Speak mic, and the ⋮ menu. Made on macOS;
-// on another OS run `flutter test --update-goldens` before comparing.
+// Goldens of the two homes (R22) with the real fonts, on sample data: the owner's Today, Credit
+// and Stock tabs with the bar, the helper's single home with the Speak mic, and the ⋮ menu. Made
+// on macOS; on another OS run `flutter test --update-goldens` before comparing.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vocal_vyapar/account/account_api.dart';
@@ -86,6 +86,13 @@ void main() {
     await tester.tap(find.text('Credit'));
     await tester.pumpAndSettle();
     await golden('home_credit');
+  });
+
+  testWidgets('owner Stock tab (S27)', (tester) async {
+    await pump(tester, owner);
+    await tester.tap(find.text('Stock'));
+    await tester.pumpAndSettle();
+    await golden('home_stock');
   });
 
   testWidgets('the ⋮ menu', (tester) async {
