@@ -2,6 +2,8 @@
 // and Tap to Speak; the helper's single home with the Speak mic and only their own entries; the
 // ⋮ menu (Language, Replay a recorded call, Sign out); loading, empty and failed states; and the
 // list reloading after the counter.
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vocal_vyapar/account/account_api.dart';
@@ -9,8 +11,11 @@ import 'package:vocal_vyapar/call/call_room.dart';
 import 'package:vocal_vyapar/call/live_sitting.dart';
 import 'package:vocal_vyapar/call/mic_permission.dart';
 import 'package:vocal_vyapar/language/call_language.dart';
+import 'package:vocal_vyapar/ledger/approvals.dart';
 import 'package:vocal_vyapar/ledger/ledger_reads.dart';
 import 'package:vocal_vyapar/ledger/sample_ledger.dart';
+import 'package:vocal_vyapar/notify/approval_pushes.dart';
+import 'package:vocal_vyapar/screens/approval/approval_screen.dart';
 import 'package:vocal_vyapar/screens/counter/counter_screen.dart';
 import 'package:vocal_vyapar/screens/entries/today_entries_page.dart';
 import 'package:vocal_vyapar/screens/home/home_parts.dart';
@@ -40,8 +45,12 @@ final today = DateTime(2026, 12, 3, 15);
 
 /// Sample reads that count calls and can fail or come back empty.
 class CountingReads implements LedgerReads {
-  CountingReads(ShopRole role)
-    : _inner = SampleLedgerReads(role: role, now: () => today);
+  CountingReads(ShopRole role, {SampleApprovals? approvals})
+    : _inner = SampleLedgerReads(
+        role: role,
+        now: () => today,
+        approvals: approvals,
+      );
 
   final SampleLedgerReads _inner;
   int entryCalls = 0;
@@ -78,6 +87,22 @@ class CountingReads implements LedgerReads {
   }
 }
 
+/// Pushes the test sends by hand.
+class FakePushes implements ApprovalPushes {
+  final openedTaps = StreamController<String>.broadcast();
+  final arrivals = StreamController<ApprovalPush>.broadcast();
+  int starts = 0;
+
+  @override
+  Stream<String> get opened => openedTaps.stream;
+
+  @override
+  Stream<ApprovalPush> get arrived => arrivals.stream;
+
+  @override
+  Future<void> start() async => starts++;
+}
+
 void main() {
   late FakeTokens tokens;
   late List<FakeLink> links;
@@ -112,6 +137,8 @@ void main() {
     Me me, {
     bool live = true,
     CountingReads? reads,
+    Approvals? approvals,
+    ApprovalPushes? pushes,
     Size size = const Size(390, 844),
   }) async {
     tester.view.physicalSize = size;
@@ -127,6 +154,8 @@ void main() {
           languages: languages,
           onSignOut: () => signedOut++,
           newSitting: live ? newSitting : null,
+          approvals: approvals,
+          pushes: pushes,
         ),
       ),
     );
@@ -420,6 +449,118 @@ void main() {
       await tester.tap(find.text('Sign out'));
       await tester.pumpAndSettle();
       expect(signedOut, 1);
+    });
+  });
+
+  group('approvals (S20)', () {
+    late SampleApprovals approvals;
+
+    setUp(
+      () => approvals = SampleApprovals(
+        now: () => today.subtract(const Duration(minutes: 1)),
+      ),
+    );
+
+    testWidgets('the owner sees the held sale first; View opens it', (
+      tester,
+    ) async {
+      final reads = await pump(
+        tester,
+        owner,
+        reads: CountingReads(ShopRole.owner, approvals: approvals),
+        approvals: approvals,
+      );
+      expect(find.text('Ramu is asking'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel('Ramu is asking: Khan bhai · ₹100 credit'),
+        findsOneWidget,
+      );
+      expect(
+        tester.getTopLeft(find.text('Ramu is asking')).dy,
+        lessThan(tester.getTopLeft(find.text('Today’s summary')).dy),
+      );
+
+      await tester.tap(find.text('View'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ApprovalScreen), findsOneWidget);
+      expect(find.text('Over credit limit'), findsOneWidget);
+
+      final before = reads.entryCalls;
+      await tester.tap(find.text('Approve'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ApprovalScreen), findsNothing);
+      expect(reads.entryCalls, before + 1, reason: 'back home, reloaded');
+      expect(find.text('Ramu is asking'), findsNothing);
+      expect(find.text('Waiting for owner'), findsNothing);
+    });
+
+    testWidgets('a helper sees no banner', (tester) async {
+      await pump(
+        tester,
+        helper,
+        reads: CountingReads(ShopRole.helper, approvals: approvals),
+        approvals: approvals,
+      );
+      expect(find.text('Ramu is asking'), findsNothing);
+      expect(find.text('Waiting for owner'), findsOneWidget);
+    });
+
+    testWidgets('no banner without approvals', (tester) async {
+      await pump(tester, owner);
+      expect(find.text('Ramu is asking'), findsNothing);
+    });
+
+    testWidgets('a tapped push opens its approval', (tester) async {
+      final pushes = FakePushes();
+      await pump(tester, owner, approvals: approvals, pushes: pushes);
+      expect(pushes.starts, 1);
+
+      pushes.openedTaps.add(SampleApprovals.khanBhai);
+      await tester.pumpAndSettle();
+      expect(find.byType(ApprovalScreen), findsOneWidget);
+    });
+
+    testWidgets('a push while open shows its text with View', (tester) async {
+      final pushes = FakePushes();
+      final reads = await pump(
+        tester,
+        owner,
+        approvals: approvals,
+        pushes: pushes,
+      );
+      final before = reads.entryCalls;
+
+      pushes.arrivals.add(
+        const ApprovalPush(
+          id: SampleApprovals.khanBhai,
+          body: 'Ramu: ₹100 credit to Khan bhai, over limit by ₹60',
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(reads.entryCalls, before + 1);
+      expect(
+        find.text('Ramu: ₹100 credit to Khan bhai, over limit by ₹60'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.widgetWithText(SnackBarAction, 'View'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ApprovalScreen), findsOneWidget);
+    });
+
+    testWidgets('a helper registers the phone but ignores approval taps', (
+      tester,
+    ) async {
+      final pushes = FakePushes();
+      await pump(tester, helper, approvals: approvals, pushes: pushes);
+      expect(pushes.starts, 1);
+
+      pushes.openedTaps.add(SampleApprovals.khanBhai);
+      await tester.pumpAndSettle();
+      expect(find.byType(ApprovalScreen), findsNothing);
     });
   });
 

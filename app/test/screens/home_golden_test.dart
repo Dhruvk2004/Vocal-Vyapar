@@ -1,6 +1,7 @@
-// Goldens of the two homes (R22) with the real fonts, on sample data: the owner's Today, Credit
-// and Stock tabs with the bar, See all, the helper's single home with the Speak mic, and the ⋮
-// menu. Made on macOS; on another OS run `flutter test --update-goldens` before comparing.
+// Goldens of the two homes (R22) with the real fonts, on sample data: the owner's Today (a held
+// sale's banner first), Credit and Stock tabs with the bar, See all, the helper's single home with
+// the Speak mic, and the ⋮ menu. Made on macOS; on another OS run `flutter test --update-goldens`
+// before comparing.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vocal_vyapar/account/account_api.dart';
@@ -8,6 +9,7 @@ import 'package:vocal_vyapar/call/call_room.dart';
 import 'package:vocal_vyapar/call/live_sitting.dart';
 import 'package:vocal_vyapar/call/mic_permission.dart';
 import 'package:vocal_vyapar/language/call_language.dart';
+import 'package:vocal_vyapar/ledger/approvals.dart';
 import 'package:vocal_vyapar/ledger/sample_ledger.dart';
 import 'package:vocal_vyapar/screens/home/home_screen.dart';
 import 'package:vocal_vyapar/state/call_controller.dart';
@@ -47,6 +49,8 @@ void main() {
     addTearDown(tester.view.reset);
     final languages = LanguageController(MemoryLanguageStore(CallLanguage.hi));
     await languages.load();
+    final now = DateTime(2026, 12, 3, 15);
+    final approvals = SampleApprovals(now: () => now);
     await tester.pumpWidget(
       MaterialApp(
         debugShowCheckedModeBanner: false,
@@ -55,8 +59,10 @@ void main() {
           me: me,
           reads: SampleLedgerReads(
             role: me.role,
-            now: () => DateTime(2026, 12, 3, 15),
+            now: () => now,
+            approvals: approvals,
           ),
+          approvals: approvals,
           languages: languages,
           onSignOut: () {},
           newSitting: newSitting,
