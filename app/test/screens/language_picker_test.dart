@@ -22,7 +22,7 @@ Future<LanguageController> pumpSignedIn(
   await auth.signInWithEmail(DemoAccounts.helperEmail, DemoAccounts.password);
   final account = AccountController(
     auth: auth,
-    api: FakeAccountApi.demo(idToken: auth.idToken),
+    api: FakeAccountApi.demo(idToken: auth.idToken, names: DemoAccounts.names),
   );
   await account.start();
   final languages = LanguageController(store ?? MemoryLanguageStore());

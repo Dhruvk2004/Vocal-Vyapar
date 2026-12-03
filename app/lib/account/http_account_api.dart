@@ -1,5 +1,6 @@
-// Contract 3 against the real Ledger API (owner: Dhruv): `GET /me` and `POST /shops/join`. The
-// server reads role and shop from the account's membership (D24); the app only shows the answer.
+// Contract 3 against the real Ledger API (owner: Dhruv): `GET /me`, `PUT /me` and
+// `POST /shops/join`. The server reads role and shop from the account's membership (D24); the app
+// only shows the answer.
 import '../api/ledger_http.dart';
 import 'account_api.dart';
 
@@ -16,4 +17,8 @@ class HttpAccountApi implements AccountApi {
     await _http.post('/shops/join', {'code': code}),
     JoinResult.fromJson,
   );
+
+  @override
+  Future<Me> setName(String name) async =>
+      parsed(await _http.put('/me', {'name': name}), Me.fromJson);
 }

@@ -396,4 +396,79 @@ void main() {
       }
     });
   });
+
+  group('PUT /me (your name)', () {
+    test(
+      'sends the name as JSON with the ID token and reads the answer',
+      () async {
+        final api = HttpAccountApi(
+          client(
+            (_) async => json({
+              'user_id': 'u1',
+              'name': 'Ramu',
+              'role': 'helper',
+              'shop_id': 'shop-demo',
+              'shop_name': 'Sharma Kirana Store',
+            }),
+          ),
+        );
+        final me = await api.setName('Ramu');
+        expect(me.name, 'Ramu');
+        expect(me.role, ShopRole.helper);
+        final request = sent.single;
+        expect(request.method, 'PUT');
+        expect(request.url, _base.resolve('me'));
+        expect(request.headers['Authorization'], 'Bearer firebase-jwt');
+        expect(request.headers['Content-Type'], startsWith('application/json'));
+        expect(jsonDecode(request.body), {'name': 'Ramu'});
+      },
+    );
+
+    test('GET /me with name null parses as no name yet', () async {
+      final api = HttpAccountApi(
+        client(
+          (_) async => json({
+            'user_id': 'u1',
+            'name': null,
+            'role': 'owner',
+            'shop_id': 'shop-demo',
+            'shop_name': 'Sharma Kirana Store',
+            'shop_code': 'K7M2QX',
+          }),
+        ),
+      );
+      expect((await api.me()).name, isNull);
+    });
+
+    test("FastAPI's 422 (detail is a list) comes back as status 422", () async {
+      final api = HttpAccountApi(
+        client(
+          (_) async => json({
+            'detail': [
+              {
+                'type': 'string_too_long',
+                'loc': ['body', 'name'],
+                'msg': 'String should have at most 40 characters',
+              },
+            ],
+          }, 422),
+        ),
+      );
+      await expectLater(api.setName('x'), _apiError(422, 'http_422'));
+    });
+
+    test(
+      'not_member (404) and unauthenticated (401) keep their codes',
+      () async {
+        var answer = json({'detail': 'not_member'}, 404);
+        final api = HttpAccountApi(client((_) async => answer));
+        await expectLater(api.setName('Ramu'), _apiError(404, 'not_member'));
+        answer = json({'detail': 'unauthenticated'}, 401);
+        await expectLater(
+          api.setName('Ramu'),
+          _apiError(401, 'unauthenticated'),
+        );
+      },
+    );
+  });
 }

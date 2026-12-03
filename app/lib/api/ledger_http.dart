@@ -47,6 +47,9 @@ class LedgerHttp {
   Future<Map<String, Object?>> post(String path, Map<String, Object?> body) =>
       _send('POST', path, body);
 
+  Future<Map<String, Object?>> put(String path, Map<String, Object?> body) =>
+      _send('PUT', path, body);
+
   Future<Map<String, Object?>> _send(
     String method,
     String path, [

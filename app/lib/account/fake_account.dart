@@ -14,6 +14,17 @@ abstract final class DemoAccounts {
   static const password = 'demo1234';
   static const googleEmail = 'shopkeeper@gmail.test';
 
+  /// The name the server takes from the demo Google account. Email accounts carry no name, so the
+  /// demo owner and helper are asked for theirs once ("Your name").
+  static const googleName = 'Suresh Kumar';
+
+  /// Every demo account with a name already given, for tests that aren't about "Your name".
+  static Map<String, String> get names => {
+    FakeAuthService.uidFor(ownerEmail): 'Mohan Sharma',
+    FakeAuthService.uidFor(helperEmail): 'Ramu',
+    FakeAuthService.uidFor(googleEmail): googleName,
+  };
+
   static String get hint =>
       'Demo sign-in: $ownerEmail or $helperEmail, password $password. '
       'A new account joins with shop code $shopCode.';
@@ -123,14 +134,18 @@ class FakeAccountApi implements AccountApi {
     required this.idToken,
     required this.shops,
     Map<String, ({String shopId, ShopRole role})> members = const {},
+    Map<String, String> names = const {},
     this.maxWrongCodes = 5,
     this.latency = Duration.zero,
     this.callerUid,
-  }) : _members = {...members};
+  }) : _members = {...members},
+       _names = {...names};
 
-  /// The demo shop with its owner and one helper.
+  /// The demo shop with its owner and one helper. [names] defaults to only the Google account's
+  /// (filled from Google, as the server does), so the owner and helper are asked once.
   factory FakeAccountApi.demo({
     required Future<String?> Function() idToken,
+    Map<String, String>? names,
     Duration latency = Duration.zero,
   }) => FakeAccountApi(
     idToken: idToken,
@@ -147,6 +162,13 @@ class FakeAccountApi implements AccountApi {
         role: ShopRole.helper,
       ),
     },
+    // Like the server filling a Google account's name on its first `GET /me`.
+    names:
+        names ??
+        {
+          FakeAuthService.uidFor(DemoAccounts.googleEmail):
+              DemoAccounts.googleName,
+        },
     latency: latency,
   );
 
@@ -175,6 +197,9 @@ class FakeAccountApi implements AccountApi {
 
   /// One membership per account (D24).
   final Map<String, ({String shopId, ShopRole role})> _members;
+
+  /// Each account's own name (`PUT /me`); absent until given.
+  final Map<String, String> _names;
   final int maxWrongCodes;
   final Duration latency;
   final _wrongCodes = <String, int>{};
@@ -217,11 +242,27 @@ class FakeAccountApi implements AccountApi {
     final shop = shops[member.shopId]!;
     return Me.fromJson({
       'user_id': uid,
+      'name': _names[uid],
       'role': member.role.name,
       'shop_id': member.shopId,
       'shop_name': shop.name,
       if (member.role == ShopRole.owner) 'shop_code': shop.code,
     });
+  }
+
+  @override
+  Future<Me> setName(String name) async {
+    final uid = await _caller();
+    if (!_members.containsKey(uid)) {
+      throw const AccountApiException(404, 'not_member');
+    }
+    final trimmed = PersonName.normalize(name);
+    // FastAPI's own 422 carries no single code; the app goes by the status.
+    if (!PersonName.isValid(trimmed)) {
+      throw const AccountApiException(422, 'http_422');
+    }
+    _names[uid] = trimmed;
+    return me();
   }
 
   @override

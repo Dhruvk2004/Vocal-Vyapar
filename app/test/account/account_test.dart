@@ -1,6 +1,7 @@
-// The account layer (D24, contract 3): parsing `GET /me` and `POST /shops/join`, shop-code rules,
-// the fake server reading the account from the ID token, and where [AccountController] sends the
-// user: sign-in, shop code, the app, or a problem page. The role always comes from the server.
+// The account layer (D24, contract 3): parsing `GET /me`, `PUT /me` and `POST /shops/join`,
+// shop-code and name rules, the fake server reading the account from the ID token, and where
+// [AccountController] sends the user: sign-in, shop code, "Your name", the app, or a problem page.
+// The role always comes from the server.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vocal_vyapar/account/account_api.dart';
 import 'package:vocal_vyapar/account/account_controller.dart';
@@ -94,7 +95,10 @@ void main() {
 
     test('too many wrong codes locks joining', () async {
       final auth = FakeAuthService.demo();
-      final api = FakeAccountApi.demo(idToken: auth.idToken);
+      final api = FakeAccountApi.demo(
+        idToken: auth.idToken,
+        names: DemoAccounts.names,
+      );
       await auth.signUpWithEmail('new@demo.test', 'secret1');
       for (var i = 0; i < 5; i++) {
         await expectLater(
@@ -126,7 +130,10 @@ void main() {
 
     setUp(() {
       auth = FakeAuthService.demo();
-      api = FakeAccountApi.demo(idToken: auth.idToken);
+      api = FakeAccountApi.demo(
+        idToken: auth.idToken,
+        names: DemoAccounts.names,
+      );
       account = AccountController(auth: auth, api: api);
     });
 
@@ -200,9 +207,13 @@ void main() {
         await account.signUp('new@demo.test', 'secret1');
         final error = await account.joinShop(' k7m2qx ');
         expect(error, isNull);
-        expect(account.status, AccountStatus.ready);
+        // A new email account has no name yet: asked once before the shop opens.
+        expect(account.status, AccountStatus.needsName);
         expect(account.me!.role, ShopRole.helper);
         expect(account.me!.shopName, DemoAccounts.shopName);
+        expect(await account.saveName('Ravi'), isNull);
+        expect(account.status, AccountStatus.ready);
+        expect(account.me!.name, 'Ravi');
       },
     );
 
@@ -255,7 +266,10 @@ void main() {
       final auth = FakeAuthService();
       final account = AccountController(
         auth: auth,
-        api: FakeAccountApi.demo(idToken: auth.idToken),
+        api: FakeAccountApi.demo(
+          idToken: auth.idToken,
+          names: DemoAccounts.names,
+        ),
       );
       await account.start();
       expect(await account.signInWithGoogle(), isNull);
@@ -339,4 +353,192 @@ void main() {
       }
     });
   });
+
+  group('Your name (contract 3, PUT /me)', () {
+    late FakeAuthService auth;
+    late FakeAccountApi api;
+    late AccountController account;
+
+    setUp(() {
+      auth = FakeAuthService.demo();
+      api = FakeAccountApi.demo(
+        idToken: auth.idToken,
+      ); // owner and helper have no name yet
+      account = AccountController(auth: auth, api: api);
+    });
+
+    test('GET /me: name is read, and null or blank means not given', () {
+      Map<String, Object?> me(Object? name) => {
+        'user_id': 'u-1',
+        'name': name,
+        'role': 'helper',
+        'shop_id': 's-1',
+        'shop_name': 'Sharma Kirana Store',
+      };
+      expect(Me.fromJson(me('Ramu')).name, 'Ramu');
+      expect(Me.fromJson(me(null)).name, isNull);
+      expect(Me.fromJson(me('  ')).name, isNull);
+      expect(Me.fromJson(me(null)..remove('name')).name, isNull);
+    });
+
+    test('name rule: trimmed, 1 to 40 characters as the server counts', () {
+      expect(PersonName.normalize('  Ramu  '), 'Ramu');
+      expect(PersonName.isValid(''), isFalse);
+      expect(PersonName.isValid('A'), isTrue);
+      expect(PersonName.isValid('a' * 40), isTrue);
+      expect(PersonName.isValid('a' * 41), isFalse);
+      expect(PersonName.isValid('रामू'), isTrue);
+      // 40 characters outside the BMP are 80 UTF-16 units: still 40 for the server.
+      expect(PersonName.isValid('𝐀' * 40), isTrue);
+      expect(PersonName.isValid('𝐀' * 41), isFalse);
+    });
+
+    test('an owner with no name is asked once, then the shop opens', () async {
+      await account.signIn(DemoAccounts.ownerEmail, DemoAccounts.password);
+      expect(account.status, AccountStatus.needsName);
+      expect(account.me!.role, ShopRole.owner);
+      expect(account.me!.shopName, DemoAccounts.shopName);
+
+      expect(await account.saveName('  Mohan Sharma '), isNull);
+      expect(account.status, AccountStatus.ready);
+      expect(account.me!.name, 'Mohan Sharma', reason: 'sent trimmed');
+      expect(account.me!.shopCode, DemoAccounts.shopCode);
+
+      // Saved on the server: the next sign-in goes straight in.
+      await account.signOut();
+      await account.signIn(DemoAccounts.ownerEmail, DemoAccounts.password);
+      expect(account.status, AccountStatus.ready);
+      expect(account.me!.name, 'Mohan Sharma');
+    });
+
+    test('a saved sign-in with no name yet asks on start', () async {
+      await auth.signInWithEmail(
+        DemoAccounts.helperEmail,
+        DemoAccounts.password,
+      );
+      await account.start();
+      expect(account.status, AccountStatus.needsName);
+    });
+
+    test(
+      'a blank or too-long name is caught before asking the server',
+      () async {
+        await account.signIn(DemoAccounts.helperEmail, DemoAccounts.password);
+        api.failNext = true; // would fail if the server were asked
+        expect(
+          await account.saveName('   '),
+          AccountController.nameRuleMessage,
+        );
+        expect(
+          await account.saveName('a' * 41),
+          AccountController.nameRuleMessage,
+        );
+        expect(account.status, AccountStatus.needsName);
+        expect(
+          await account.saveName('Ramu'),
+          AccountController.unreachableMessage,
+        );
+      },
+    );
+
+    test(
+      'Google sign-in: the server already has the name, no question',
+      () async {
+        await account.signInWithGoogle();
+        expect(account.status, AccountStatus.needsShopCode);
+        await account.joinShop(DemoAccounts.shopCode);
+        expect(account.status, AccountStatus.ready);
+        expect(account.me!.name, DemoAccounts.googleName);
+      },
+    );
+
+    test('server not answering keeps the screen with a message', () async {
+      await account.signIn(DemoAccounts.helperEmail, DemoAccounts.password);
+      api.failNext = true;
+      expect(
+        await account.saveName('Ramu'),
+        AccountController.unreachableMessage,
+      );
+      expect(account.status, AccountStatus.needsName);
+      expect(await account.saveName('Ramu'), isNull);
+      expect(account.status, AccountStatus.ready);
+    });
+
+    test('server refusing the name (422) shows the name rule', () async {
+      final refusing = AccountController(
+        auth: auth,
+        api: _AnswersSetName(api, const AccountApiException(422, 'http_422')),
+      );
+      await refusing.signIn(DemoAccounts.helperEmail, DemoAccounts.password);
+      expect(
+        await refusing.saveName('Ramu'),
+        AccountController.nameRuleMessage,
+      );
+      expect(refusing.status, AccountStatus.needsName);
+    });
+
+    test('no longer in the shop (404) goes to the shop code', () async {
+      final removed = AccountController(
+        auth: auth,
+        api: _AnswersSetName(api, const AccountApiException(404, 'not_member')),
+      );
+      await removed.signIn(DemoAccounts.helperEmail, DemoAccounts.password);
+      expect(await removed.saveName('Ramu'), isNull);
+      expect(removed.status, AccountStatus.needsShopCode);
+    });
+
+    test('signed out by the server (401) goes back to sign-in', () async {
+      final expired = AccountController(
+        auth: auth,
+        api: _AnswersSetName(
+          api,
+          const AccountApiException(401, 'unauthenticated'),
+        ),
+      );
+      await expired.signIn(DemoAccounts.helperEmail, DemoAccounts.password);
+      expect(await expired.saveName('Ramu'), isNull);
+      expect(expired.status, AccountStatus.signedOut);
+      expect(expired.notice, AccountController.signedOutNotice);
+      expect(auth.currentUser, isNull);
+    });
+
+    test('the fake server checks membership and the name rule too', () async {
+      await auth.signUpWithEmail('new@demo.test', 'secret1');
+      await expectLater(
+        api.setName('Ravi'),
+        throwsA(
+          isA<AccountApiException>().having(
+            (e) => e.code,
+            'code',
+            'not_member',
+          ),
+        ),
+      );
+      await api.joinShop(DemoAccounts.shopCode);
+      await expectLater(
+        api.setName('  '),
+        throwsA(
+          isA<AccountApiException>().having((e) => e.status, 'status', 422),
+        ),
+      );
+      expect((await api.setName(' Ravi ')).name, 'Ravi');
+    });
+  });
+}
+
+/// The fake server, except `PUT /me` always fails with [error].
+class _AnswersSetName implements AccountApi {
+  _AnswersSetName(this._api, this.error);
+
+  final AccountApi _api;
+  final AccountApiException error;
+
+  @override
+  Future<Me> me() => _api.me();
+
+  @override
+  Future<JoinResult> joinShop(String code) => _api.joinShop(code);
+
+  @override
+  Future<Me> setName(String name) async => throw error;
 }

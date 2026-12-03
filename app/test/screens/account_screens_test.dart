@@ -14,8 +14,12 @@ import 'package:vocal_vyapar/language/call_language.dart';
 import 'package:vocal_vyapar/main.dart';
 
 class TestApp {
-  TestApp() : auth = FakeAuthService.demo() {
-    api = FakeAccountApi.demo(idToken: auth.idToken);
+  /// Every demo account already named unless [names] says otherwise ("Your name" tests).
+  TestApp({Map<String, String>? names}) : auth = FakeAuthService.demo() {
+    api = FakeAccountApi.demo(
+      idToken: auth.idToken,
+      names: names ?? DemoAccounts.names,
+    );
     account = AccountController(auth: auth, api: api);
   }
 
@@ -170,6 +174,10 @@ void main() {
 
       await tester.enterText(find.byType(TextField), 'k7m2qx');
       await tester.tap(find.text('Join shop'));
+      await tester.pumpAndSettle();
+      expect(find.text('Your name'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'Ravi');
+      await tester.tap(find.text('Continue'));
       await tester.pumpAndSettle();
       expect(find.text(DemoAccounts.shopName), findsOneWidget);
       expect(find.text('Helper'), findsOneWidget);
@@ -363,6 +371,108 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Sign in to your shop'), findsOneWidget);
       expect(find.text(AccountController.signedOutNotice), findsNothing);
+    });
+  });
+
+  group('Your name (contract 3, PUT /me)', () {
+    TestApp unnamed() => TestApp(names: const {});
+
+    testWidgets('owner first sign-in: asked once, then home', (tester) async {
+      final app = await pumpApp(tester, app: unnamed());
+      await signIn(tester, DemoAccounts.ownerEmail, DemoAccounts.password);
+
+      expect(find.text('Your name'), findsOneWidget);
+      expect(find.textContaining(DemoAccounts.shopName), findsOneWidget);
+      expect(
+        find.text('Signed in as ${DemoAccounts.ownerEmail}'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      expect(find.text(AccountController.nameRuleMessage), findsOneWidget);
+      expect(find.text('Your name'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField), '  Mohan Sharma ');
+      await tester.pump();
+      expect(
+        find.text(AccountController.nameRuleMessage),
+        findsNothing,
+        reason: 'typing clears the message',
+      );
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      expect(find.text('Your name'), findsNothing);
+      expect(find.text('Owner'), findsOneWidget);
+      expect(app.account.me!.name, 'Mohan Sharma');
+
+      // Saved on the server: signing in again goes straight home.
+      await app.account.signOut();
+      await tester.pumpAndSettle();
+      await signIn(tester, DemoAccounts.ownerEmail, DemoAccounts.password);
+      expect(find.text('Your name'), findsNothing);
+      expect(find.text('Owner'), findsOneWidget);
+    });
+
+    testWidgets('the keyboard Done key saves too', (tester) async {
+      await pumpApp(tester, app: unnamed());
+      await signIn(tester, DemoAccounts.helperEmail, DemoAccounts.password);
+      await tester.enterText(find.byType(TextField), 'Ramu');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(find.text('Helper'), findsOneWidget);
+    });
+
+    testWidgets('server not answering keeps the name and shows why', (
+      tester,
+    ) async {
+      final app = await pumpApp(tester, app: unnamed());
+      await signIn(tester, DemoAccounts.helperEmail, DemoAccounts.password);
+      await tester.enterText(find.byType(TextField), 'Ramu');
+      app.api.failNext = true;
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      expect(find.text(AccountController.unreachableMessage), findsOneWidget);
+      expect(find.text('Ramu'), findsOneWidget, reason: 'nothing to retype');
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      expect(find.text('Helper'), findsOneWidget);
+    });
+
+    testWidgets('Google sign-in skips it: the server has the Google name', (
+      tester,
+    ) async {
+      // Only the Google account has a name, as the server fills it from Google.
+      final demo = TestApp(
+        names: {
+          FakeAuthService.uidFor(DemoAccounts.googleEmail):
+              DemoAccounts.googleName,
+        },
+      );
+      await demo.auth.signInWithGoogle();
+      await pumpApp(tester, app: demo);
+      await tester.enterText(find.byType(TextField), DemoAccounts.shopCode);
+      await tester.tap(find.text('Join shop'));
+      await tester.pumpAndSettle();
+      expect(find.text('Your name'), findsNothing);
+      expect(find.text('Helper'), findsOneWidget);
+    });
+
+    testWidgets('sign out from the name screen', (tester) async {
+      await pumpApp(tester, app: unnamed());
+      await signIn(tester, DemoAccounts.helperEmail, DemoAccounts.password);
+      await tester.tap(find.text('Sign out'));
+      await tester.pumpAndSettle();
+      expect(field('Email'), findsOneWidget);
+    });
+
+    testWidgets('fits a small phone, message included', (tester) async {
+      await pumpApp(tester, app: unnamed(), size: const Size(360, 640));
+      await signIn(tester, DemoAccounts.ownerEmail, DemoAccounts.password);
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      expect(find.text(AccountController.nameRuleMessage), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
   });
 

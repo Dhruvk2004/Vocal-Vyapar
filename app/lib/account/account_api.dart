@@ -9,6 +9,11 @@ abstract interface class AccountApi {
   /// `POST /shops/join {code}`. Throws `wrong_code` (404), `already_member` (409) or
   /// `too_many_tries` (429).
   Future<JoinResult> joinShop(String code);
+
+  /// `PUT /me {name}`: the person's own name, asked once after sign-in when [Me.name] is null.
+  /// Returns the same answer as [me]. Throws 422 for a name the server won't take (see
+  /// [PersonName]) and `not_member` (404), so call it only once [me] has answered.
+  Future<Me> setName(String name);
 }
 
 enum ShopRole {
@@ -27,18 +32,23 @@ enum ShopRole {
   };
 }
 
-/// `GET /me`: `{user_id, role, shop_id, shop_name, shop_code?}`.
+/// `GET /me`: `{user_id, name, role, shop_id, shop_name, shop_code?}`.
 class Me {
   const Me({
     required this.userId,
     required this.role,
     required this.shopId,
     required this.shopName,
+    this.name,
     this.shopCode,
   });
 
   factory Me.fromJson(Map<String, Object?> json) => Me(
     userId: _string(json, 'user_id'),
+    name: switch (json['name']) {
+      final String n when n.trim().isNotEmpty => n,
+      _ => null,
+    },
     role: ShopRole.parse(json['role']),
     shopId: _string(json, 'shop_id'),
     shopName: _string(json, 'shop_name'),
@@ -46,6 +56,11 @@ class Me {
   );
 
   final String userId;
+
+  /// What the shop calls this person ("entered by", the owner's push). Null until they give it:
+  /// the app then asks once ("Your name"). A Google sign-in gets the Google name from the server.
+  final String? name;
+
   final ShopRole role;
   final String shopId;
   final String shopName;
@@ -93,6 +108,20 @@ class AccountApiException implements Exception {
 
   @override
   String toString() => 'AccountApiException($status, $code)';
+}
+
+/// A person's name for `PUT /me`: trimmed, 1–40 characters, the same rule the server checks.
+/// Characters are counted as the server (Python) counts them, so a Devanagari or Tamil name
+/// isn't cut short by Dart's UTF-16 length.
+abstract final class PersonName {
+  static const maxLength = 40;
+
+  static String normalize(String typed) => typed.trim();
+
+  static bool isValid(String name) {
+    final length = name.runes.length;
+    return length >= 1 && length <= maxLength;
+  }
 }
 
 /// Shop codes are 6 capital letters and digits (R4). Spaces and case don't matter when typed.
