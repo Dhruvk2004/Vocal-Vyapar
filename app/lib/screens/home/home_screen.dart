@@ -19,6 +19,7 @@ import '../../notify/approval_pushes.dart';
 import '../../theme/saaf_tokens.dart';
 import '../account/shop_code_panel.dart';
 import '../approval/approval_screen.dart';
+import '../bill/bill_screen.dart';
 import '../credit/credit_tab.dart';
 import '../entries/today_entries_page.dart';
 import '../language/language_picker_screen.dart';
@@ -156,6 +157,15 @@ class _HomeScreenState extends State<HomeScreen> {
     if (mounted) _reload();
   }
 
+  /// S23, from a saved entry on Today or See all.
+  void _openBill(LedgerEntry entry) => unawaited(
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => BillScreen(entryId: entry.id, reads: widget.reads),
+      ),
+    ),
+  );
+
   /// A push while the app is open: Android shows nothing, so say it here.
   void _onPush(ApprovalPush push) {
     if (!mounted) return;
@@ -223,12 +233,18 @@ class _HomeScreenState extends State<HomeScreen> {
                     onApproval: widget.approvals == null
                         ? null
                         : (id) => unawaited(_openApproval(id)),
+                    onOpenBill: _openBill,
                   ),
                   CreditTab(credit: _credit, onSpeak: start),
                   StockTab(stock: _stock, onSpeak: start),
                 ],
               )
-            : _TodayList(today: _today, me: widget.me, onStart: start),
+            : _TodayList(
+                today: _today,
+                me: widget.me,
+                onStart: start,
+                onOpenBill: _openBill,
+              ),
       ),
       bottomNavigationBar: _owner
           ? DecoratedBox(
@@ -370,6 +386,7 @@ class _TodayList extends StatelessWidget {
     this.onStart,
     this.onDues,
     this.onApproval,
+    this.onOpenBill,
   });
 
   final TodayLoader today;
@@ -382,12 +399,16 @@ class _TodayList extends StatelessWidget {
   /// Opens a held sale (S20); null without approvals.
   final ValueChanged<String>? onApproval;
 
+  /// Opens a saved entry's bill (S23).
+  final ValueChanged<LedgerEntry>? onOpenBill;
+
   void _seeAll(BuildContext context) => unawaited(
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => TodayEntriesPage(
           today: today,
           showEnteredBy: me.role == ShopRole.owner,
+          onOpenBill: onOpenBill,
         ),
       ),
     ),
@@ -497,7 +518,14 @@ class _TodayList extends StatelessWidget {
               else if (entries != null)
                 // The latest few; "See all" has the rest (S29).
                 for (final (i, e) in entries.take(homeEntries).indexed)
-                  EntryRow(entry: e, showEnteredBy: owner, first: i == 0),
+                  EntryRow(
+                    entry: e,
+                    showEnteredBy: owner,
+                    first: i == 0,
+                    onTap: hasBill(e) && onOpenBill != null
+                        ? () => onOpenBill!(e)
+                        : null,
+                  ),
             ],
           );
         },

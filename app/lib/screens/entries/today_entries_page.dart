@@ -1,8 +1,8 @@
 // Every entry today (S29, owner: Dhruv), Saaf Card: a back-arrow page from "See all" on either home.
 // Newest first; the owner sees the whole shop with who spoke each entry, a helper only their own.
-// Each row: time, customer and amount, then the items and its status. It shares the home's loader,
-// so a refresh here shows on the home too. The canvas's "What the agent did" sheet needs per-turn
-// data that contract 2 doesn't carry, so rows don't open anything yet.
+// Each row: time, customer and amount, then the items and its status; a saved one opens its bill
+// (S23). It shares the home's loader, so a refresh here shows on the home too. The canvas's "What
+// the agent did" sheet needs per-turn data that contract 2 doesn't carry, so it isn't here.
 import 'package:flutter/material.dart';
 
 import '../../ledger/ledger_reads.dart';
@@ -16,9 +16,13 @@ class TodayEntriesPage extends StatelessWidget {
     super.key,
     required this.today,
     required this.showEnteredBy,
+    this.onOpenBill,
   });
 
   final TodayLoader today;
+
+  /// Opens a saved entry's bill (S23).
+  final ValueChanged<LedgerEntry>? onOpenBill;
 
   /// The owner's view: who spoke each entry.
   final bool showEnteredBy;
@@ -91,7 +95,13 @@ class TodayEntriesPage extends StatelessWidget {
                     )
                   else if (entries != null)
                     for (final e in entries)
-                      FullEntryRow(entry: e, showEnteredBy: showEnteredBy),
+                      FullEntryRow(
+                        entry: e,
+                        showEnteredBy: showEnteredBy,
+                        onTap: hasBill(e) && onOpenBill != null
+                            ? () => onOpenBill!(e)
+                            : null,
+                      ),
                 ],
               );
             },
@@ -101,6 +111,9 @@ class TodayEntriesPage extends StatelessWidget {
     );
   }
 }
+
+/// Only a saved sale has a bill: a held one isn't recorded yet, a rejected or undone one never was.
+bool hasBill(LedgerEntry e) => e.status == EntryStatus.saved;
 
 /// "6 saved · 1 waiting · 1 rejected · 1 undone": how many rows have each status (no money).
 String entryCounts(List<LedgerEntry> entries) {
@@ -123,13 +136,23 @@ class FullEntryRow extends StatelessWidget {
     super.key,
     required this.entry,
     this.showEnteredBy = true,
+    this.onTap,
   });
 
   final LedgerEntry entry;
   final bool showEnteredBy;
 
+  /// Opens the entry's bill; null when it has none.
+  final VoidCallback? onTap;
+
   @override
   Widget build(BuildContext context) {
+    final row = _row(context);
+    // A saved sale opens its bill (S23).
+    return onTap == null ? row : InkWell(onTap: onTap, child: row);
+  }
+
+  Widget _row(BuildContext context) {
     final e = entry;
     final undone = e.status == EntryStatus.undone;
     final (time, period) = clockParts(e.time);

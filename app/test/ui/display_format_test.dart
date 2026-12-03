@@ -42,4 +42,15 @@ void main() {
     expect(toolLabel('calculate_total'), 'Adding up the bill');
     expect(toolLabel('some_new_tool'), 'Some new tool');
   });
+
+  test('formatBillTime', () {
+    expect(
+      formatBillTime(DateTime(2026, 12, 3, 10, 5)),
+      '3 Dec 2026, 10:05 am',
+    );
+    expect(
+      formatBillTime(DateTime(2026, 1, 15, 13, 40)),
+      '15 Jan 2026, 1:40 pm',
+    );
+  });
 }

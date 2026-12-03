@@ -43,6 +43,9 @@ class ScriptedReads implements LedgerReads {
 
   @override
   Future<List<StockItem>> stockList() => throw UnimplementedError();
+
+  @override
+  Future<Bill> bill(String entryId) => throw UnimplementedError();
 }
 
 final today = DateTime(2026, 12, 3, 15);
@@ -164,6 +167,29 @@ void main() {
         ['250.00', '210.00', '100.00', '310.00', '60.00'],
       );
     });
+  });
+
+  test('sample bills agree with the entries and the credit list', () {
+    final entries = {for (final e in SampleLedgerReads.entries(today)) e.id: e};
+    final dues = {
+      for (final c in SampleLedgerReads.credit.customers) c.name: c.due,
+    };
+    for (final MapEntry(key: id, value: b) in SampleLedgerReads.bills(
+      today,
+    ).entries) {
+      final e = entries[id]!;
+      expect(b.total, e.amount, reason: id);
+      expect(b.payment, e.payment, reason: id);
+      expect(b.customer, e.customer, reason: id);
+      expect(b.items.map((i) => (i.name, i.qty)), [
+        for (final i in e.items) (i.name, i.qty),
+      ], reason: id);
+      // Khan bhai's held sale isn't in the credit list's due until approved.
+      if (b.customer case final c? when id != 'txn-0078') {
+        expect(b.totalDue, dues[c], reason: id);
+      }
+      expect(b.thisCredit != null, e.payment == PaymentKind.credit);
+    }
   });
 
   group('loader', () {

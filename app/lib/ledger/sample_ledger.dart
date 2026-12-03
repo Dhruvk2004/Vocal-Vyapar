@@ -169,6 +169,134 @@ class SampleLedgerReads implements LedgerReads {
     ),
   ];
 
+  @override
+  Future<Bill> bill(String entryId) async {
+    await _wait();
+    final now = _now();
+    final entry = entries(now).where((e) => e.id == entryId).firstOrNull;
+    final bill = bills(now)[entryId];
+    // A helper sees only their own sales, as on their home.
+    if (entry == null ||
+        bill == null ||
+        _answered(entry).status != EntryStatus.saved ||
+        (role != ShopRole.owner && entry.enteredBy != helper)) {
+      throw const LedgerReadException('not_found');
+    }
+    return bill;
+  }
+
+  static const shopName = 'Sharma Kirana Store';
+
+  /// The bills of today's sample sales that can be saved, by entry id. Dues match the credit list.
+  static Map<String, Bill> bills(DateTime now) {
+    final byId = {for (final e in entries(now)) e.id: e};
+    Bill of(
+      String id,
+      List<BillItem> items, {
+      String? previousDue,
+      String? thisCredit,
+      String? totalDue,
+    }) {
+      final e = byId[id]!;
+      return Bill(
+        shopName: shopName,
+        time: e.time,
+        enteredBy: e.enteredBy,
+        customer: e.customer,
+        items: items,
+        total: e.amount,
+        payment: e.payment,
+        previousDue: previousDue,
+        thisCredit: thisCredit,
+        totalDue: totalDue,
+      );
+    }
+
+    return {
+      'txn-0078': of(
+        'txn-0078',
+        const [
+          BillItem(
+            name: 'Sugar 1 kg',
+            qty: '2',
+            unitPrice: '50.00',
+            lineTotal: '100.00',
+          ),
+        ],
+        previousDue: '210.00',
+        thisCredit: '100.00',
+        totalDue: '310.00',
+      ),
+      'txn-0070': of(
+        'txn-0070',
+        const [
+          BillItem(
+            name: 'Parle-G',
+            qty: '2',
+            unitPrice: '10.00',
+            lineTotal: '20.00',
+          ),
+        ],
+        previousDue: '60.00',
+        thisCredit: '20.00',
+        totalDue: '80.00',
+      ),
+      'txn-0061': of('txn-0061', const [
+        BillItem(
+          name: 'Maggi',
+          qty: '4',
+          unitPrice: '14.00',
+          lineTotal: '56.00',
+        ),
+        BillItem(
+          name: 'Amul butter',
+          qty: '1',
+          unitPrice: '58.00',
+          lineTotal: '58.00',
+        ),
+      ]),
+      'txn-0042': of(
+        'txn-0042',
+        const [
+          BillItem(
+            name: 'Water bottle',
+            qty: '2',
+            unitPrice: '20.00',
+            lineTotal: '40.00',
+          ),
+          BillItem(
+            name: 'Parle-G',
+            qty: '5',
+            unitPrice: '10.00',
+            lineTotal: '50.00',
+          ),
+        ],
+        previousDue: '150.00',
+        thisCredit: '90.00',
+        totalDue: '240.00',
+      ),
+      'txn-0031': of(
+        'txn-0031',
+        const [
+          BillItem(
+            name: 'Toor dal 1 kg',
+            qty: '2',
+            unitPrice: '110.00',
+            lineTotal: '220.00',
+          ),
+          BillItem(
+            name: 'Oil 1 L',
+            qty: '1',
+            unitPrice: '80.00',
+            lineTotal: '80.00',
+          ),
+        ],
+        previousDue: '340.00',
+        totalDue: '340.00',
+      ),
+    };
+  }
+
   Future<void> _wait() =>
       latency == Duration.zero ? Future.value() : Future.delayed(latency);
 
