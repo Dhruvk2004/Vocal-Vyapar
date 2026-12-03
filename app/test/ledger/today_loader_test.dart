@@ -36,6 +36,9 @@ class ScriptedReads implements LedgerReads {
       customersWithDues: 0,
     );
   }
+
+  @override
+  Future<CreditList> creditList() => throw UnimplementedError();
 }
 
 final today = DateTime(2026, 12, 3, 15);
