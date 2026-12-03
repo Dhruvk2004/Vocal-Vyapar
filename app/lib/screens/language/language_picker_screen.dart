@@ -150,67 +150,6 @@ class _LanguageOption extends StatelessWidget {
   }
 }
 
-/// Home's line for the starting language, with Change (never shown during the call, R7).
-class LanguageRow extends StatelessWidget {
-  const LanguageRow({super.key, required this.languages});
-
-  final LanguageController languages;
-
-  @override
-  Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: languages,
-      builder: (context, _) {
-        final l = languages.language;
-        return Container(
-          padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-          decoration: BoxDecoration(
-            color: SaafColors.card,
-            borderRadius: BorderRadius.circular(SaafShape.cardRadius),
-            border: Border.all(color: SaafColors.border),
-          ),
-          child: Row(
-            spacing: 12,
-            children: [
-              const Icon(Icons.translate, color: SaafColors.blueText),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Agent starts in', style: SaafType.meta),
-                    Text(
-                      l == null
-                          ? 'Not picked'
-                          : l.nativeName == l.englishName
-                          ? l.englishName
-                          : '${l.nativeName} · ${l.englishName}',
-                      style: SaafType.row.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: SaafColors.textStrong,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              TextButton(
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => LanguagePickerScreen(
-                      languages: languages,
-                      closeOnSave: true,
-                    ),
-                  ),
-                ),
-                child: const Text('Change'),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-}
-
 /// Asks for the language the first time, then shows [home].
 class LanguageGate extends StatelessWidget {
   const LanguageGate({super.key, required this.languages, required this.home});

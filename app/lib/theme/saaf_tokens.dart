@@ -35,6 +35,7 @@ abstract final class SaafColors {
   static const screen = Color(0xFFFFFFFF);
   static const card = Color(0xFFF7F9FC);
   static const border = Color(0xFFE1E6EE);
+  static const divider = Color(0xFFEDF1F6);
   static const frame = Color(0xFFD5DCE6);
 }
 

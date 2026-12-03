@@ -262,7 +262,9 @@ void main() {
     testWidgets('sign out from the app', (tester) async {
       await pumpApp(tester);
       await signIn(tester, DemoAccounts.helperEmail, DemoAccounts.password);
-      await tester.tap(find.byTooltip('Sign out'));
+      await tester.tap(find.byTooltip('More'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Sign out'));
       await tester.pumpAndSettle();
       expect(find.text('Sign in to your shop'), findsOneWidget);
     });

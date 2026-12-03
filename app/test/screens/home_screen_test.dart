@@ -1,0 +1,379 @@
+// The two homes (R22) on sample data: the owner's bar (Today · Credit · Stock), tiles, shop code
+// and Tap to Speak; the helper's single home with the Speak mic and only their own entries; the
+// ⋮ menu (Language, Replay a recorded call, Sign out); loading, empty and failed states; and the
+// list reloading after the counter.
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:vocal_vyapar/account/account_api.dart';
+import 'package:vocal_vyapar/call/call_room.dart';
+import 'package:vocal_vyapar/call/live_sitting.dart';
+import 'package:vocal_vyapar/call/mic_permission.dart';
+import 'package:vocal_vyapar/language/call_language.dart';
+import 'package:vocal_vyapar/ledger/ledger_reads.dart';
+import 'package:vocal_vyapar/ledger/sample_ledger.dart';
+import 'package:vocal_vyapar/screens/counter/counter_screen.dart';
+import 'package:vocal_vyapar/screens/home/home_parts.dart';
+import 'package:vocal_vyapar/screens/home/home_screen.dart';
+import 'package:vocal_vyapar/screens/language/language_picker_screen.dart';
+import 'package:vocal_vyapar/screens/replay/replay_screens.dart';
+import 'package:vocal_vyapar/state/call_controller.dart';
+import 'package:vocal_vyapar/theme/saaf_theme.dart';
+
+import '../call/room_fakes.dart';
+
+const owner = Me(
+  userId: 'u-owner',
+  role: ShopRole.owner,
+  shopId: 'shop-demo',
+  shopName: 'Sharma Kirana Store',
+  shopCode: 'K7M2QX',
+);
+const helper = Me(
+  userId: 'u-helper',
+  role: ShopRole.helper,
+  shopId: 'shop-demo',
+  shopName: 'Sharma Kirana Store',
+);
+
+final today = DateTime(2026, 12, 3, 15);
+
+/// Sample reads that count calls and can fail or come back empty.
+class CountingReads implements LedgerReads {
+  CountingReads(ShopRole role)
+    : _inner = SampleLedgerReads(role: role, now: () => today);
+
+  final SampleLedgerReads _inner;
+  int entryCalls = 0;
+  Object? error;
+  bool empty = false;
+
+  @override
+  bool get isSample => true;
+
+  @override
+  Future<List<LedgerEntry>> todayEntries() async {
+    entryCalls++;
+    if (error != null) throw error!;
+    return empty ? [] : _inner.todayEntries();
+  }
+
+  @override
+  Future<TodaySummary> todaySummary() => _inner.todaySummary();
+}
+
+void main() {
+  late FakeTokens tokens;
+  late List<FakeLink> links;
+  late LanguageController languages;
+  late int signedOut;
+
+  LiveSitting newSitting() => LiveSitting(
+    tokens: tokens,
+    language: () => CallLanguage.hi,
+    room: CallRoom(
+      newLink: () {
+        final l = FakeLink();
+        links.add(l);
+        return l;
+      },
+      mic: FakeMic(MicAccess.granted),
+    ),
+    feedFor: (_) => FakeFeed([]),
+    calls: CallController(),
+  );
+
+  setUp(() async {
+    tokens = FakeTokens();
+    links = [];
+    signedOut = 0;
+    languages = LanguageController(MemoryLanguageStore(CallLanguage.ta));
+    await languages.load();
+  });
+
+  Future<CountingReads> pump(
+    WidgetTester tester,
+    Me me, {
+    bool live = true,
+    CountingReads? reads,
+    Size size = const Size(390, 844),
+  }) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final r = reads ?? CountingReads(me.role);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildSaafTheme(),
+        home: HomeScreen(
+          me: me,
+          reads: r,
+          languages: languages,
+          onSignOut: () => signedOut++,
+          newSitting: live ? newSitting : null,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    return r;
+  }
+
+  Future<void> openMenu(WidgetTester tester) async {
+    await tester.tap(find.byTooltip('More'));
+    await tester.pumpAndSettle();
+  }
+
+  group('owner (S04)', () {
+    testWidgets(
+      'bar Today · Credit · Stock; Today has tiles, code, counter, entries',
+      (tester) async {
+        await pump(tester, owner);
+
+        expect(find.byType(NavigationBar), findsOneWidget);
+        for (final t in ['Today', 'Credit', 'Stock']) {
+          expect(
+            find.descendant(
+              of: find.byType(NavigationBar),
+              matching: find.text(t),
+            ),
+            findsOneWidget,
+          );
+        }
+        expect(find.text('Sharma Kirana Store'), findsOneWidget);
+        expect(find.text('Owner'), findsOneWidget);
+        expect(find.text(SampleDataNote.text), findsOneWidget);
+        expect(find.text('Today’s summary'), findsOneWidget);
+        expect(find.bySemanticsLabel('Sales today ₹524'), findsOneWidget);
+        expect(find.bySemanticsLabel('Cash in drawer ₹414'), findsOneWidget);
+        expect(find.bySemanticsLabel('Credit given ₹110'), findsOneWidget);
+        expect(find.bySemanticsLabel('Credit repaid ₹0'), findsOneWidget);
+        expect(
+          find.bySemanticsLabel('Total due ₹1,520, 5 customers'),
+          findsOneWidget,
+        );
+        expect(find.text('K7M2QX'), findsOneWidget);
+        expect(find.text('Tap to Speak'), findsOneWidget);
+        expect(find.text('Today’s entries'), findsOneWidget);
+
+        await tester.scrollUntilVisible(find.textContaining('Khan bhai'), 200);
+        expect(find.text('Waiting for owner'), findsOneWidget);
+        expect(find.text('Ramu'), findsWidgets);
+        await tester.scrollUntilVisible(
+          find.textContaining('Lakshmi garu'),
+          200,
+        );
+        expect(find.text('Sharma ji'), findsWidgets);
+      },
+    );
+
+    testWidgets('every status reads plainly', (tester) async {
+      await pump(tester, owner, size: const Size(390, 2400));
+      expect(find.text('Rejected'), findsOneWidget);
+      expect(find.text('Undone'), findsOneWidget);
+      expect(find.text('Waiting for owner'), findsOneWidget);
+      expect(
+        find.text('Cash sale · ₹114 cash'),
+        findsOneWidget,
+        reason: 'no customer named',
+      );
+      expect(find.text('Meena didi · ₹90 credit'), findsOneWidget);
+      expect(find.text('10:05'), findsOneWidget);
+      expect(
+        find.text('am'),
+        findsNWidgets(7),
+        reason: 'small, under each time',
+      );
+    });
+
+    testWidgets('Credit and Stock tabs, and back to Today', (tester) async {
+      await pump(tester, owner);
+      await tester.tap(find.text('Credit'));
+      await tester.pumpAndSettle();
+      expect(find.text('Customer dues'), findsOneWidget);
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text('Stock'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('running low'), findsOneWidget);
+
+      await tester.tap(find.text('Today'));
+      await tester.pumpAndSettle();
+      expect(find.text('Tap to Speak'), findsOneWidget);
+    });
+
+    testWidgets(
+      'Tap to Speak opens the counter and joins; back reloads the list',
+      (tester) async {
+        final reads = await pump(tester, owner);
+        expect(reads.entryCalls, 1);
+
+        await tester.tap(find.text('Tap to Speak'));
+        await tester.pumpAndSettle();
+        expect(find.byType(CounterScreen), findsOneWidget);
+        expect(tokens.asked, [CallLanguage.hi]);
+        expect(links.single.calls, contains('mic true'));
+
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+        await tester.pumpAndSettle();
+        expect(find.byType(HomeScreen), findsOneWidget);
+        expect(reads.entryCalls, 2, reason: 'what was saved shows (G7)');
+        expect(links.single.calls.last, 'disconnect');
+      },
+    );
+
+    testWidgets('Total due opens the Credit tab', (tester) async {
+      await pump(tester, owner);
+      await tester.tap(find.bySemanticsLabel('Total due ₹1,520, 5 customers'));
+      await tester.pumpAndSettle();
+      expect(find.text('Customer dues'), findsOneWidget);
+    });
+
+    testWidgets('the tiles the server doesn’t send are left out', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildSaafTheme(),
+          home: const Scaffold(
+            body: SummaryTiles(
+              summary: TodaySummary(
+                salesToday: '524.00',
+                totalDue: '1520.00',
+                customersWithDues: 5,
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(find.text('Sales today'), findsOneWidget);
+      expect(find.text('Cash in drawer'), findsNothing);
+      expect(find.text('Credit given'), findsNothing);
+    });
+
+    testWidgets('no Tap to Speak without the token route', (tester) async {
+      await pump(tester, owner, live: false);
+      expect(find.text('Tap to Speak'), findsNothing);
+      expect(find.text('Today’s entries'), findsOneWidget);
+    });
+  });
+
+  group('helper (S03)', () {
+    testWidgets('no bar; the Speak mic and only their own entries', (
+      tester,
+    ) async {
+      await pump(tester, helper);
+
+      expect(find.byType(NavigationBar), findsNothing);
+      expect(find.text('Helper'), findsOneWidget);
+      expect(find.text('Speak'), findsOneWidget);
+      expect(find.text('My entries today'), findsOneWidget);
+      expect(find.text('K7M2QX'), findsNothing);
+      expect(find.byType(SummaryTiles), findsNothing);
+
+      await tester.scrollUntilVisible(find.textContaining('Meena didi'), 200);
+      expect(find.text('Ramu'), findsNothing, reason: 'all their own');
+      expect(
+        find.textContaining('Lakshmi garu'),
+        findsNothing,
+        reason: 'the owner’s entry',
+      );
+    });
+
+    testWidgets('the Speak mic opens the counter', (tester) async {
+      await pump(tester, helper);
+      await tester.tap(find.bySemanticsLabel('Speak, start the counter'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CounterScreen), findsOneWidget);
+      expect(links, hasLength(1));
+    });
+
+    testWidgets('no mic without the token route', (tester) async {
+      await pump(tester, helper, live: false);
+      expect(find.text('Speak'), findsNothing);
+    });
+  });
+
+  group('⋮ menu', () {
+    testWidgets(
+      'Language (with the current pick), Replay a recorded call, Sign out',
+      (tester) async {
+        await pump(tester, helper);
+        await openMenu(tester);
+        expect(find.text('Language'), findsOneWidget);
+        expect(find.text('தமிழ்'), findsOneWidget);
+        expect(find.text('Replay a recorded call'), findsOneWidget);
+        expect(find.text('Sign out'), findsOneWidget);
+      },
+    );
+
+    testWidgets('Language opens the picker', (tester) async {
+      await pump(tester, owner);
+      await openMenu(tester);
+      await tester.tap(find.text('Language'));
+      await tester.pumpAndSettle();
+      expect(find.byType(LanguagePickerScreen), findsOneWidget);
+    });
+
+    testWidgets('Replay a recorded call opens the recordings', (tester) async {
+      await pump(tester, owner);
+      await openMenu(tester);
+      await tester.tap(find.text('Replay a recorded call'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ReplayPickerScreen), findsOneWidget);
+    });
+
+    testWidgets('Sign out signs out', (tester) async {
+      await pump(tester, helper);
+      await openMenu(tester);
+      await tester.tap(find.text('Sign out'));
+      await tester.pumpAndSettle();
+      expect(signedOut, 1);
+    });
+  });
+
+  group('states', () {
+    testWidgets('no entries yet', (tester) async {
+      await pump(
+        tester,
+        helper,
+        reads: CountingReads(ShopRole.helper)..empty = true,
+      );
+      expect(
+        find.text('No entries yet today. Tap to Speak and say the sale.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a failure says why; pulling down tries again', (tester) async {
+      final reads = CountingReads(ShopRole.helper)
+        ..error = const LedgerReadException('unreachable');
+      await pump(tester, helper, reads: reads);
+      expect(find.textContaining('Can’t reach the server'), findsOneWidget);
+
+      reads.error = null;
+      await tester.fling(
+        find.text('My entries today'),
+        const Offset(0, 400),
+        1000,
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Can’t reach the server'), findsNothing);
+      expect(find.byType(EntryRow), findsWidgets);
+    });
+
+    testWidgets('fits a small phone', (tester) async {
+      await pump(tester, owner, size: const Size(360, 640));
+      expect(tester.takeException(), isNull);
+      await pump(tester, helper, size: const Size(360, 640));
+      expect(tester.takeException(), isNull);
+    });
+  });
+}

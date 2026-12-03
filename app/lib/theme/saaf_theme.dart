@@ -111,6 +111,30 @@ ThemeData buildSaafTheme() {
       errorBorder: _inputBorder(SaafColors.redButton, 1),
       focusedErrorBorder: _inputBorder(SaafColors.redButton, 2),
     ),
+    navigationBarTheme: NavigationBarThemeData(
+      height: 76,
+      backgroundColor: SaafColors.screen,
+      surfaceTintColor: SaafColors.screen,
+      elevation: 0,
+      indicatorColor: SaafColors.blueTint,
+      indicatorShape: const StadiumBorder(),
+      iconTheme: WidgetStateProperty.resolveWith(
+        (states) => IconThemeData(
+          size: 22,
+          color: states.contains(WidgetState.selected)
+              ? SaafColors.blueButton
+              : SaafColors.textMuted,
+        ),
+      ),
+      labelTextStyle: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.selected)
+            ? SaafType.meta.copyWith(
+                color: SaafColors.blueText,
+                fontWeight: FontWeight.w700,
+              )
+            : SaafType.meta.copyWith(fontWeight: FontWeight.w500),
+      ),
+    ),
     snackBarTheme: SnackBarThemeData(
       backgroundColor: SaafColors.textStrong,
       contentTextStyle: SaafType.body.copyWith(color: SaafColors.screen),

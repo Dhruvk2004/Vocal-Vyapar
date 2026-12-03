@@ -1,5 +1,5 @@
-// S31 in the app: asked once after joining a shop, kept on the phone, changeable from home, and
-// never shown during the call (R7).
+// S31 in the app: asked once after joining a shop, kept on the phone, changeable from the home's
+// ⋮ menu (R22), and never shown during the call (R7).
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vocal_vyapar/account/account_controller.dart';
@@ -34,6 +34,28 @@ Future<LanguageController> pumpSignedIn(
   return languages;
 }
 
+/// Opens the home's ⋮ menu.
+Future<void> openMenu(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('More'));
+  await tester.pumpAndSettle();
+}
+
+/// The language shown next to Language in the home's menu, then the menu closed again.
+Future<void> expectMenuLanguage(WidgetTester tester, String nativeName) async {
+  await openMenu(tester);
+  expect(find.text('Language'), findsOneWidget);
+  expect(find.text(nativeName), findsOneWidget);
+  await tester.tapAt(const Offset(10, 400));
+  await tester.pumpAndSettle();
+}
+
+/// Home's menu → Language: the picker.
+Future<void> openLanguage(WidgetTester tester) async {
+  await openMenu(tester);
+  await tester.tap(find.text('Language'));
+  await tester.pumpAndSettle();
+}
+
 FilledButton button(WidgetTester tester, String label) =>
     tester.widget<FilledButton>(find.widgetWithText(FilledButton, label));
 
@@ -52,7 +74,7 @@ void main() {
     expect(button(tester, 'Continue').onPressed, isNull, reason: 'pick first');
   });
 
-  testWidgets('pick Tamil, Continue: home says the agent starts in Tamil', (
+  testWidgets('pick Tamil, Continue: home, and the menu says Tamil', (
     tester,
   ) async {
     final store = MemoryLanguageStore();
@@ -63,9 +85,9 @@ void main() {
 
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
-    expect(find.text('Agent starts in'), findsOneWidget);
-    expect(find.text('தமிழ் · Tamil'), findsOneWidget);
+    expect(find.text('My entries today'), findsOneWidget);
     expect(find.text('Helper'), findsOneWidget);
+    await expectMenuLanguage(tester, 'தமிழ்');
     expect(languages.language, CallLanguage.ta);
     expect(await store.read(), CallLanguage.ta);
   });
@@ -73,18 +95,19 @@ void main() {
   testWidgets('a kept pick goes straight to home', (tester) async {
     await pumpSignedIn(tester, store: MemoryLanguageStore(CallLanguage.en));
     expect(find.text('Which language should I speak?'), findsNothing);
-    expect(find.text('Agent starts in'), findsOneWidget);
+    expect(find.text('My entries today'), findsOneWidget);
   });
 
-  testWidgets('Change from home, pick Telugu, Save goes back', (tester) async {
+  testWidgets('Language from the menu, pick Telugu, Save goes back', (
+    tester,
+  ) async {
     final languages = await pumpSignedIn(
       tester,
       store: MemoryLanguageStore(CallLanguage.hi),
     );
-    expect(find.text('हिन्दी · Hindi'), findsOneWidget);
+    await expectMenuLanguage(tester, 'हिन्दी');
 
-    await tester.tap(find.text('Change'));
-    await tester.pumpAndSettle();
+    await openLanguage(tester);
     expect(find.text('Which language should I speak?'), findsOneWidget);
     expect(
       tester
@@ -99,22 +122,22 @@ void main() {
     await tester.tap(find.text('తెలుగు'));
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
-    expect(find.text('తెలుగు · Telugu'), findsOneWidget);
+    expect(find.text('My entries today'), findsOneWidget);
     expect(languages.language, CallLanguage.te);
+    await expectMenuLanguage(tester, 'తెలుగు');
   });
 
-  testWidgets('back from Change keeps the old pick', (tester) async {
+  testWidgets('back from the picker keeps the old pick', (tester) async {
     final languages = await pumpSignedIn(
       tester,
       store: MemoryLanguageStore(CallLanguage.hi),
     );
-    await tester.tap(find.text('Change'));
-    await tester.pumpAndSettle();
+    await openLanguage(tester);
     await tester.tap(find.text('English'));
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
     expect(languages.language, CallLanguage.hi);
-    expect(find.text('हिन्दी · Hindi'), findsOneWidget);
+    await expectMenuLanguage(tester, 'हिन्दी');
   });
 
   testWidgets('fits a small phone', (tester) async {

@@ -43,3 +43,16 @@ String toolLabel(String name) => switch (name) {
         ? 'Working'
         : '${name[0].toUpperCase()}${name.substring(1).replaceAll('_', ' ')}',
 };
+
+/// An entry's time on the phone's clock: 09:05 → "9:05 am", 13:40 → "1:40 pm".
+String formatClock(DateTime t) {
+  final (time, period) = clockParts(t);
+  return '${time.startsWith('0') ? time.substring(1) : time} $period';
+}
+
+/// The entry rows' time column: "09:40" over a small "am".
+(String, String) clockParts(DateTime t) {
+  final h = t.hour % 12 == 0 ? 12 : t.hour % 12;
+  final m = t.minute.toString().padLeft(2, '0');
+  return ('${h.toString().padLeft(2, '0')}:$m', t.hour < 12 ? 'am' : 'pm');
+}
