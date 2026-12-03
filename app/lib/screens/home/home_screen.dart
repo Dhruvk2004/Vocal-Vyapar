@@ -12,9 +12,11 @@ import '../../brand/vocal_vyapar_logo.dart';
 import '../../call/live_sitting.dart';
 import '../../language/call_language.dart';
 import '../../ledger/ledger_reads.dart';
+import '../../ledger/read_loader.dart';
 import '../../ledger/today_loader.dart';
 import '../../theme/saaf_tokens.dart';
 import '../account/shop_code_panel.dart';
+import '../credit/credit_tab.dart';
 import '../language/language_picker_screen.dart';
 import '../live/live_call_page.dart';
 import '../replay/replay_screens.dart';
@@ -50,6 +52,11 @@ class _HomeScreenState extends State<HomeScreen> {
     widget.reads,
     role: widget.me.role,
   );
+  late final ReadLoader<CreditList> _credit = ReadLoader(
+    widget.reads.creditList,
+    isSample: widget.reads.isSample,
+    what: 'the credit list',
+  );
   HomeTab _tab = HomeTab.today;
 
   bool get _owner => widget.me.role == ShopRole.owner;
@@ -57,13 +64,26 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    unawaited(_today.load());
+    _reload();
   }
 
   @override
   void dispose() {
     _today.dispose();
+    _credit.dispose();
     super.dispose();
+  }
+
+  /// Today's list, and the owner's credit (S26 is owner only).
+  void _reload() {
+    unawaited(_today.load());
+    if (_owner) unawaited(_credit.load());
+  }
+
+  void _select(HomeTab tab) {
+    setState(() => _tab = tab);
+    // Opening Credit shows the latest dues.
+    if (tab == HomeTab.credit && !_credit.loading) unawaited(_credit.load());
   }
 
   Future<void> _openCounter() async {
@@ -76,7 +96,7 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
     // Back from the counter: what was saved there shows here (G7).
-    if (mounted) unawaited(_today.load());
+    if (mounted) _reload();
   }
 
   void _onMenu(HomeMenuItem item) {
@@ -124,14 +144,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     today: _today,
                     me: widget.me,
                     onStart: start,
-                    onDues: () => setState(() => _tab = HomeTab.credit),
+                    onDues: () => _select(HomeTab.credit),
                   ),
-                  const _ComingTab(
-                    icon: Icons.menu_book_outlined,
-                    title: 'Customer dues',
-                    body:
-                        'Who owes what, and how close each customer is to their limit, will show here.',
-                  ),
+                  CreditTab(credit: _credit, onSpeak: start),
                   const _ComingTab(
                     icon: Icons.inventory_2_outlined,
                     title: 'Stock',
@@ -148,8 +163,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               child: NavigationBar(
                 selectedIndex: _tab.index,
-                onDestinationSelected: (i) =>
-                    setState(() => _tab = HomeTab.values[i]),
+                onDestinationSelected: (i) => _select(HomeTab.values[i]),
                 destinations: const [
                   NavigationDestination(
                     icon: Icon(Icons.home_outlined),
@@ -338,7 +352,7 @@ class _TodayList extends StatelessWidget {
               ),
               const SizedBox(height: 4),
               if (problem != null) ...[
-                _Problem(text: problem),
+                ProblemBanner(text: problem),
                 const SizedBox(height: 8),
               ],
               if (entries == null && problem == null)
@@ -389,28 +403,7 @@ class _TodayList extends StatelessWidget {
   }
 }
 
-class _Problem extends StatelessWidget {
-  const _Problem({required this.text});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: SaafColors.redTint,
-        borderRadius: BorderRadius.circular(SaafShape.rowRadius),
-      ),
-      child: Text(
-        text,
-        style: SaafType.body.copyWith(color: SaafColors.redText),
-      ),
-    );
-  }
-}
-
-/// Credit and Stock until their screens (S26, S27) come in the next PRs.
+/// Stock until its screen (S27) comes in the next PR.
 class _ComingTab extends StatelessWidget {
   const _ComingTab({
     required this.icon,

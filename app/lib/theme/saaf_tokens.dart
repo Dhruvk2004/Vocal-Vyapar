@@ -19,6 +19,7 @@ abstract final class SaafColors {
   static const amber = Color(0xFFF5A623);
   static const amberTint = Color(0xFFFFF8E7);
   static const amberText = Color(0xFF8A5300);
+  static const amberTrack = Color(0xFFFBE7C0);
 
   // Red: rejected, errors, reject button.
   static const red = Color(0xFFEA4335);

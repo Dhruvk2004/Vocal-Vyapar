@@ -38,6 +38,28 @@ class SampleDataNote extends StatelessWidget {
   }
 }
 
+/// Why a read failed, while nothing older is on screen.
+class ProblemBanner extends StatelessWidget {
+  const ProblemBanner({super.key, required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: SaafColors.redTint,
+        borderRadius: BorderRadius.circular(SaafShape.rowRadius),
+      ),
+      child: Text(
+        text,
+        style: SaafType.body.copyWith(color: SaafColors.redText),
+      ),
+    );
+  }
+}
+
 /// S04 "Today’s summary": Sales today, Cash in drawer, Credit given and Credit repaid, two to a
 /// row. The last three show only when the server sends them (rule 3).
 class SummaryTiles extends StatelessWidget {
