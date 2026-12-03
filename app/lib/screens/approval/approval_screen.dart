@@ -273,6 +273,8 @@ class CustomerCredit extends StatelessWidget {
     final limit = d.limit;
     final newDue = d.newDue;
     final over = d.overBy;
+    // A walk-in sale held for an unusual rate has no customer: named as the other screens do.
+    final customer = d.customer ?? 'Cash sale';
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
@@ -291,7 +293,7 @@ class CustomerCredit extends StatelessWidget {
                 radius: 20,
                 backgroundColor: SaafColors.blueTint,
                 child: Text(
-                  initials(d.customer),
+                  initials(customer),
                   style: SaafType.body.copyWith(
                     fontWeight: FontWeight.w700,
                     color: SaafColors.blueText,
@@ -300,7 +302,7 @@ class CustomerCredit extends StatelessWidget {
               ),
               Expanded(
                 child: Text(
-                  d.customer,
+                  customer,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: SaafType.title.copyWith(fontSize: 20, height: 26 / 20),
