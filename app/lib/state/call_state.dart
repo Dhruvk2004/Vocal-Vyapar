@@ -213,6 +213,7 @@ class CallState {
     this.outcome,
     this.lastLatencyMs,
     this.latencies = const [],
+    this.linkDown = false,
   });
 
   final String? sessionId;
@@ -250,7 +251,17 @@ class CallState {
   /// Every reply time this sitting, in order.
   final List<int> latencies;
 
-  bool get micEnabled => status == SessionStatus.ready;
+  /// The phone's own connection to the room is down while LiveKit gets it back. Not a contract-1
+  /// event: it comes from the room, and only ever shows the same "Reconnecting" the worker's
+  /// `session: reconnecting` shows.
+  final bool linkDown;
+
+  /// What the screen shows: [status], except "Reconnecting" while [linkDown] during a ready session.
+  SessionStatus get liveStatus => linkDown && status == SessionStatus.ready
+      ? SessionStatus.reconnecting
+      : status;
+
+  bool get micEnabled => liveStatus == SessionStatus.ready;
 
   /// "Waiting for owner": the idle timer is paused while this is true (R6).
   bool get approvalPending => approval?.isPending ?? false;
@@ -279,6 +290,7 @@ class CallState {
     ValueGetter<CardOutcome?>? outcome,
     int? lastLatencyMs,
     List<int>? latencies,
+    bool? linkDown,
   }) => CallState(
     sessionId: sessionId ?? this.sessionId,
     status: status ?? this.status,
@@ -296,5 +308,6 @@ class CallState {
     outcome: outcome != null ? outcome() : this.outcome,
     lastLatencyMs: lastLatencyMs ?? this.lastLatencyMs,
     latencies: latencies ?? this.latencies,
+    linkDown: linkDown ?? this.linkDown,
   );
 }
