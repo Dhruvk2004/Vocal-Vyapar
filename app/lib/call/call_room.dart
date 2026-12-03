@@ -147,44 +147,33 @@ class CallRoom extends ValueNotifier<CallRoomState> {
   /// The current sitting's room, or null outside one.
   RoomLink? get link => _link;
 
-  /// Asks for the mic, joins the room and turns the mic on. Does nothing while a sitting is
-  /// starting or running. Ends in [RoomPhase.connected], or in [RoomPhase.micDenied],
-  /// [RoomPhase.micBlocked] or [RoomPhase.failed]. [beforeConnect] gets the new link before it
-  /// connects, so the agent's first events can be listened for.
+  /// Asks for the mic on its own, before anything else is spent on the sitting (such as a
+  /// call token). True when granted, with the room back in [RoomPhase.idle]; otherwise the room
+  /// ends in [RoomPhase.micDenied], [RoomPhase.micBlocked] or [RoomPhase.failed]
+  /// (`mic_check_failed`). False too while a sitting is starting or running, or when a leave
+  /// overtakes the prompt.
+  Future<bool> askForMic() async {
+    if (_disposed || state.busy || state.inRoom) return false;
+    final sitting = ++_sitting;
+    if (!await _micGranted(sitting)) return false;
+    _set(const CallRoomState());
+    return true;
+  }
+
+  /// Asks for the mic (unless [askMic] is false because [askForMic] just did), joins the room
+  /// and turns the mic on. Does nothing while a sitting is starting or running. Ends in
+  /// [RoomPhase.connected], or in [RoomPhase.micDenied], [RoomPhase.micBlocked] or
+  /// [RoomPhase.failed]. [beforeConnect] gets the new link before it connects, so the agent's
+  /// first events can be listened for.
   Future<void> join({
     required String url,
     required String token,
+    bool askMic = true,
     void Function(RoomLink link)? beforeConnect,
   }) async {
     if (_disposed || state.busy || state.inRoom) return;
     final sitting = ++_sitting;
-    _set(const CallRoomState(phase: RoomPhase.checkingMic));
-
-    final MicAccess access;
-    try {
-      access = await _mic.request();
-    } catch (_) {
-      if (sitting == _sitting) {
-        _set(
-          const CallRoomState(
-            phase: RoomPhase.failed,
-            error: 'mic_check_failed',
-          ),
-        );
-      }
-      return;
-    }
-    if (sitting != _sitting) return;
-    if (access != MicAccess.granted) {
-      _set(
-        CallRoomState(
-          phase: access == MicAccess.blocked
-              ? RoomPhase.micBlocked
-              : RoomPhase.micDenied,
-        ),
-      );
-      return;
-    }
+    if (askMic && !await _micGranted(sitting)) return;
 
     _set(const CallRoomState(phase: RoomPhase.connecting));
     final link = _newLink();
@@ -206,6 +195,37 @@ class CallRoom extends ValueNotifier<CallRoomState> {
     }
     if (sitting != _sitting) return;
     _set(const CallRoomState(phase: RoomPhase.connected));
+  }
+
+  /// The mic prompt for [sitting]: true when granted; otherwise the room's state says why.
+  Future<bool> _micGranted(int sitting) async {
+    _set(const CallRoomState(phase: RoomPhase.checkingMic));
+    final MicAccess access;
+    try {
+      access = await _mic.request();
+    } catch (_) {
+      if (sitting == _sitting) {
+        _set(
+          const CallRoomState(
+            phase: RoomPhase.failed,
+            error: 'mic_check_failed',
+          ),
+        );
+      }
+      return false;
+    }
+    if (sitting != _sitting) return false;
+    if (access != MicAccess.granted) {
+      _set(
+        CallRoomState(
+          phase: access == MicAccess.blocked
+              ? RoomPhase.micBlocked
+              : RoomPhase.micDenied,
+        ),
+      );
+      return false;
+    }
+    return true;
   }
 
   /// The local mute (R7). Shows at once; if the phone refuses, the old value comes back with

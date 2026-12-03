@@ -1,6 +1,6 @@
-// One live sitting at the counter (owner: Dhruv): mic tap → token (contract 3) → room → agent
-// events into the counter screen, and the leave rule (R6) on the real room. Leaving ends the
-// sitting and clears the screen; the next mic tap starts a fresh one in a new room (R3).
+// One live sitting at the counter (owner: Dhruv): mic tap → mic prompt → token (contract 3) →
+// room → agent events into the counter screen, and the leave rule (R6) on the real room. Leaving
+// ends the sitting and clears the screen; the next mic tap starts a fresh one in a new room (R3).
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -91,6 +91,13 @@ class LiveSitting extends ChangeNotifier {
     _problem = null;
     _setPhase(SittingPhase.starting);
 
+    // The mic first: a "no" shouldn't cost a call token.
+    if (!await _room.askForMic()) {
+      if (attempt == _attempt) await _afterRoom();
+      return;
+    }
+    if (attempt != _attempt) return;
+
     final CallToken token;
     try {
       token = await _tokens.token(_language());
@@ -106,10 +113,15 @@ class LiveSitting extends ChangeNotifier {
     await _room.join(
       url: token.url,
       token: token.token,
+      askMic: false,
       beforeConnect: _listen,
     );
     if (attempt != _attempt) return;
+    await _afterRoom();
+  }
 
+  /// Where the sitting goes from the room's state after the mic prompt or the join.
+  Future<void> _afterRoom() async {
     switch (_room.state.phase) {
       case RoomPhase.connected:
         micMuted.value = _room.state.muted;
