@@ -1,10 +1,23 @@
-"""Ledger API entry point. Run locally: `uvicorn app.main:app --reload --port 8080` from backend/."""
+"""Ledger API entry point. Run locally: `uvicorn app.main:app --reload --port 8080` from backend/.
+
+/openapi.json is contract 2: the tools the worker calls, the routes the app calls, every request
+and answer field, and the error codes.
+"""
 from fastapi import FastAPI
 
-from app.routers import tools
+from app.routers import account, reads, tools
 
-app = FastAPI(title="Vocal Vyapar Ledger API", version="0.1.0")
+app = FastAPI(
+    title="Vocal Vyapar Ledger API",
+    version="0.2.0",
+    description=(
+        "Contract 2 (owner: Khushbu). Money is always a decimal string with 2 places, never a number. "
+        'Errors are `{"detail": "<code>"}`. Shop and role always come from the caller\'s membership.'
+    ),
+)
+app.include_router(account.router)
 app.include_router(tools.router)
+app.include_router(reads.router)
 
 
 @app.get("/health", tags=["ops"])
