@@ -11,11 +11,14 @@ import '../../account/account_api.dart';
 import '../../brand/vocal_vyapar_logo.dart';
 import '../../call/live_sitting.dart';
 import '../../language/call_language.dart';
+import '../../ledger/approvals.dart';
 import '../../ledger/ledger_reads.dart';
 import '../../ledger/read_loader.dart';
 import '../../ledger/today_loader.dart';
+import '../../notify/approval_pushes.dart';
 import '../../theme/saaf_tokens.dart';
 import '../account/shop_code_panel.dart';
+import '../approval/approval_screen.dart';
 import '../credit/credit_tab.dart';
 import '../entries/today_entries_page.dart';
 import '../language/language_picker_screen.dart';
@@ -37,6 +40,8 @@ class HomeScreen extends StatefulWidget {
     required this.languages,
     required this.onSignOut,
     this.newSitting,
+    this.approvals,
+    this.pushes,
   });
 
   /// From `GET /me`: the shop, the role (the server's, D24) and, for owners, the shop code.
@@ -47,6 +52,12 @@ class HomeScreen extends StatefulWidget {
 
   /// Set when the token route is configured: Start counter / Speak.
   final LiveSitting Function()? newSitting;
+
+  /// The owner's approvals (contract 4): the Today banner and S20.
+  final Approvals? approvals;
+
+  /// Approval pushes (FCM), in the Firebase build.
+  final ApprovalPushes? pushes;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -71,14 +82,29 @@ class _HomeScreenState extends State<HomeScreen> {
 
   bool get _owner => widget.me.role == ShopRole.owner;
 
+  final _pushSubs = <StreamSubscription<Object>>[];
+
   @override
   void initState() {
     super.initState();
     _reload();
+    final pushes = widget.pushes;
+    if (pushes != null) {
+      if (_owner) {
+        _pushSubs
+          ..add(pushes.opened.listen(_openApproval))
+          ..add(pushes.arrived.listen(_onPush));
+      }
+      // Every role registers its phone (contract 4); only owners get approval pushes.
+      unawaited(pushes.start());
+    }
   }
 
   @override
   void dispose() {
+    for (final s in _pushSubs) {
+      unawaited(s.cancel());
+    }
     _today.dispose();
     _credit.dispose();
     _stock.dispose();
@@ -116,6 +142,36 @@ class _HomeScreenState extends State<HomeScreen> {
     );
     // Back from the counter: what was saved there shows here (G7).
     if (mounted) _reload();
+  }
+
+  /// S20, from the Today banner or a tapped push. Back here, the lists show the answer.
+  Future<void> _openApproval(String id) async {
+    final approvals = widget.approvals;
+    if (approvals == null || !mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ApprovalScreen(id: id, approvals: approvals),
+      ),
+    );
+    if (mounted) _reload();
+  }
+
+  /// A push while the app is open: Android shows nothing, so say it here.
+  void _onPush(ApprovalPush push) {
+    if (!mounted) return;
+    _reload();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          push.body ?? push.title ?? 'A helper is asking for approval.',
+        ),
+        duration: const Duration(seconds: 10),
+        action: SnackBarAction(
+          label: 'View',
+          onPressed: () => unawaited(_openApproval(push.id)),
+        ),
+      ),
+    );
   }
 
   void _onMenu(HomeMenuItem item) {
@@ -164,6 +220,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     me: widget.me,
                     onStart: start,
                     onDues: () => _select(HomeTab.credit),
+                    onApproval: widget.approvals == null
+                        ? null
+                        : (id) => unawaited(_openApproval(id)),
                   ),
                   CreditTab(credit: _credit, onSpeak: start),
                   StockTab(stock: _stock, onSpeak: start),
@@ -310,6 +369,7 @@ class _TodayList extends StatelessWidget {
     required this.me,
     this.onStart,
     this.onDues,
+    this.onApproval,
   });
 
   final TodayLoader today;
@@ -318,6 +378,9 @@ class _TodayList extends StatelessWidget {
 
   /// The owner's Total due row opens the Credit tab.
   final VoidCallback? onDues;
+
+  /// Opens a held sale (S20); null without approvals.
+  final ValueChanged<String>? onApproval;
 
   void _seeAll(BuildContext context) => unawaited(
     Navigator.of(context).push(
@@ -347,12 +410,29 @@ class _TodayList extends StatelessWidget {
           final entries = today.entries;
           final summary = today.summary;
           final problem = today.problem;
+          final onApproval = this.onApproval;
+          // S04: approvals first, when there are any.
+          final waiting = owner && onApproval != null
+              ? [
+                  ...?entries?.where(
+                    (e) =>
+                        e.status == EntryStatus.pending && e.approvalId != null,
+                  ),
+                ]
+              : const <LedgerEntry>[];
           return ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
             children: [
               if (today.isSample) ...[
                 const SampleDataNote(),
+                const SizedBox(height: 14),
+              ],
+              for (final e in waiting) ...[
+                ApprovalBanner(
+                  entry: e,
+                  onView: () => onApproval!(e.approvalId!),
+                ),
                 const SizedBox(height: 14),
               ],
               if (owner && summary != null) ...[

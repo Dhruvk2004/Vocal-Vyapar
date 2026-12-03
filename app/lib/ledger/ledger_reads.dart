@@ -63,6 +63,7 @@ class LedgerEntry {
     required this.enteredBy,
     required this.status,
     this.customer,
+    this.approvalId,
   });
 
   final String id;
@@ -79,6 +80,10 @@ class LedgerEntry {
   /// The name of whoever spoke the entry.
   final String enteredBy;
   final EntryStatus status;
+
+  /// A pending entry's approval (contract 4), so the owner can open it from the list. Not in
+  /// contract 2's entry fields yet.
+  final String? approvalId;
 }
 
 @immutable
