@@ -2,6 +2,7 @@
 TEST_DATABASE_URL, default the local `vocal_vyapar_test`. Without Postgres they are skipped, saying why.
 """
 import os
+import time
 
 import pytest
 from sqlalchemy import create_engine, text
@@ -40,3 +41,79 @@ def seeded(db_url):
         seed.reset(session, seed.read_seed())
     with maker() as session:
         yield session
+
+
+def _seed_owner() -> str:
+    from app import seed
+
+    return seed.read_seed()["owner"]["user_id"]
+
+
+OWNER_UID = _seed_owner()
+LATER = time.time() + 3600
+TOKENS = {
+    "owner-email": {"uid": OWNER_UID, "exp": LATER},
+    "owner-google": {"uid": OWNER_UID, "name": "  Mohan   Lal ", "exp": LATER},
+    "ramu": {"uid": "uid-ramu", "exp": LATER},
+    "stranger": {"uid": "uid-stranger", "name": "Stranger Danger", "exp": LATER},
+}
+WORKER_TOKENS = {
+    "worker": {"email": "worker@vocalvyapar.iam.gserviceaccount.com", "email_verified": True, "exp": LATER},
+}
+
+
+def call(client, method, path, body=None, token=None, headers=None):
+    h = dict(headers or {})
+    if token:
+        h["Authorization"] = f"Bearer {token}"
+    return client.request(method, path, json=body, headers=h)
+
+
+@pytest.fixture
+def api(seeded, db_url, monkeypatch):
+    """A client on the seeded test database, with the token checks swapped for fakes (TOKENS).
+    Ramu is a helper; the stranger has no shop."""
+    from fastapi.testclient import TestClient
+
+    from app import db, deps
+    from app.main import app
+    from app.models import Membership, User
+
+    seeded.add(User(id="uid-ramu", name="Ramu"))
+    seeded.flush()
+    seeded.add(Membership(user_id="uid-ramu", shop_id="shop-demo", role="helper"))
+    seeded.commit()
+
+    calls = {"firebase": 0, "worker": 0}
+
+    def fake_firebase(token):
+        calls["firebase"] += 1
+        if token not in TOKENS:
+            raise deps.BadToken("bad")
+        return TOKENS[token]
+
+    def fake_worker(token):
+        calls["worker"] += 1
+        if token not in WORKER_TOKENS:
+            raise deps.BadToken("bad")
+        return WORKER_TOKENS[token]
+
+    monkeypatch.setattr(deps, "verify_firebase_token", fake_firebase)
+    monkeypatch.setattr(deps, "verify_worker_token", fake_worker)
+    deps.firebase_tokens.clear()
+    deps.worker_tokens.clear()
+    maker = db.sessions(db_url)
+
+    def test_session():
+        with maker() as session:
+            yield session
+
+    app.dependency_overrides[deps.get_session] = test_session
+    client = TestClient(app)
+    client.calls = calls
+    client.db = maker
+    client.call = lambda *args, **kwargs: call(client, *args, **kwargs)
+    yield client
+    app.dependency_overrides.clear()
+
+
