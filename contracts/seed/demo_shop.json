@@ -1,0 +1,193 @@
+{
+  "version": 1,
+  "shop": {
+    "id": "shop-demo",
+    "name": "Sharma Kirana Store",
+    "code": "K7M2QX",
+    "default_credit_limit": "500.00",
+    "timezone": "Asia/Kolkata"
+  },
+  "owner": {
+    "user_id": "s0K7JYgVaBNJ9lFvMQApwJwo6Eu1"
+  },
+  "customers": [
+    {
+      "id": "c-meena",
+      "name": "Meena didi",
+      "opening_due": "550.00",
+      "credit_limit": "600.00",
+      "aliases": {
+        "latin": ["meena", "meena didi", "meena akka"],
+        "hi": ["मीना", "मीना दीदी"],
+        "ta": ["மீனா", "மீனா அக்கா"],
+        "te": ["మీనా", "మీనా అక్క"]
+      }
+    },
+    {
+      "id": "c-khan",
+      "name": "Khan bhai",
+      "opening_due": "210.00",
+      "credit_limit": "250.00",
+      "aliases": {
+        "latin": ["khan", "khan bhai", "khan bhaiya"],
+        "hi": ["खान", "खान भाई"],
+        "ta": ["கான்", "கான் பாய்"],
+        "te": ["ఖాన్", "ఖాన్ భాయ్"]
+      }
+    },
+    {
+      "id": "c-sharma",
+      "name": "Sharma ji",
+      "opening_due": "150.00",
+      "credit_limit": "1000.00",
+      "aliases": {
+        "latin": ["sharma", "sharma ji", "sharma garu"],
+        "hi": ["शर्मा", "शर्मा जी"],
+        "ta": ["சர்மா", "சர்மா ஜி"],
+        "te": ["శర్మ", "శర్మ గారు"]
+      }
+    },
+    {
+      "id": "c-ravi",
+      "name": "Ravi anna",
+      "opening_due": "0.00",
+      "credit_limit": "500.00",
+      "aliases": {
+        "latin": ["ravi", "ravi anna"],
+        "hi": ["रवि", "रवि अन्ना"],
+        "ta": ["ரவி", "ரவி அண்ணா"],
+        "te": ["రవి", "రవి అన్న"]
+      }
+    },
+    {
+      "id": "c-lakshmi",
+      "name": "Lakshmi garu",
+      "opening_due": "340.00",
+      "credit_limit": "1000.00",
+      "aliases": {
+        "latin": ["lakshmi", "lakshmi garu", "lakshmi amma", "laxmi"],
+        "hi": ["लक्ष्मी", "लक्ष्मी जी"],
+        "ta": ["லட்சுமி", "லட்சுமி அம்மா"],
+        "te": ["లక్ష్మి", "లక్ష్మి గారు"]
+      }
+    },
+    {
+      "id": "c-pappu",
+      "name": "Pappu",
+      "opening_due": "0.00",
+      "credit_limit": "300.00",
+      "aliases": {
+        "latin": ["pappu"],
+        "hi": ["पप्पू"],
+        "ta": ["பப்பு"],
+        "te": ["పప్పు"]
+      }
+    }
+  ],
+  "products": [
+    {
+      "id": "p-parleg",
+      "name": "Parle-G",
+      "unit_price": "10.00",
+      "opening_stock": 9,
+      "reorder_level": 10,
+      "aliases": {
+        "latin": ["parle", "parle g", "parle-g", "parleg", "parle ji", "biscuit"],
+        "hi": ["पारले", "पारले जी", "बिस्कुट"],
+        "ta": ["பார்லே", "பார்லே ஜி", "பிஸ்கட்"],
+        "te": ["పార్లే", "పార్లే జి", "బిస్కెట్"]
+      }
+    },
+    {
+      "id": "p-water-1l",
+      "name": "Water bottle 1 L",
+      "unit_price": "20.00",
+      "opening_stock": 24,
+      "reorder_level": 6,
+      "aliases": {
+        "latin": ["water", "water bottle", "water bottle 1 l", "paani", "paani bottle", "thanni", "neellu"],
+        "hi": ["पानी", "पानी की बोतल", "वॉटर बॉटल"],
+        "ta": ["தண்ணீர்", "தண்ணீர் பாட்டில்", "வாட்டர் பாட்டில்"],
+        "te": ["నీళ్లు", "నీళ్ల బాటిల్", "వాటర్ బాటిల్"]
+      }
+    },
+    {
+      "id": "p-maggi",
+      "name": "Maggi",
+      "unit_price": "14.00",
+      "opening_stock": 30,
+      "reorder_level": 10,
+      "aliases": {
+        "latin": ["maggi", "maggie", "noodles"],
+        "hi": ["मैगी", "नूडल्स"],
+        "ta": ["மேகி", "நூடுல்ஸ்"],
+        "te": ["మ్యాగీ", "నూడుల్స్"]
+      }
+    },
+    {
+      "id": "p-amul-butter",
+      "name": "Amul butter 100 g",
+      "unit_price": "58.00",
+      "opening_stock": 8,
+      "reorder_level": 4,
+      "aliases": {
+        "latin": ["amul", "amul butter", "butter", "makhan"],
+        "hi": ["अमूल", "अमूल बटर", "मक्खन"],
+        "ta": ["அமுல்", "அமுல் வெண்ணெய்", "வெண்ணெய்"],
+        "te": ["అమూల్", "అమూల్ బటర్", "వెన్న"]
+      }
+    },
+    {
+      "id": "p-lays",
+      "name": "Lays",
+      "unit_price": "20.00",
+      "opening_stock": 15,
+      "reorder_level": 5,
+      "aliases": {
+        "latin": ["lays", "lay's", "chips"],
+        "hi": ["लेज़", "लेज", "चिप्स"],
+        "ta": ["லேஸ்", "சிப்ஸ்"],
+        "te": ["లేస్", "చిప్స్"]
+      }
+    },
+    {
+      "id": "p-sugar-1kg",
+      "name": "Sugar 1 kg",
+      "unit_price": "50.00",
+      "opening_stock": 20,
+      "reorder_level": 5,
+      "aliases": {
+        "latin": ["sugar", "cheeni", "chini", "sakkarai", "chakkera"],
+        "hi": ["चीनी", "शक्कर"],
+        "ta": ["சர்க்கரை", "சீனி"],
+        "te": ["చక్కెర", "పంచదార"]
+      }
+    },
+    {
+      "id": "p-salt-1kg",
+      "name": "Tata salt 1 kg",
+      "unit_price": "28.00",
+      "opening_stock": 12,
+      "reorder_level": 4,
+      "aliases": {
+        "latin": ["salt", "tata salt", "namak", "tata namak", "uppu"],
+        "hi": ["नमक", "टाटा नमक"],
+        "ta": ["உப்பு", "டாடா உப்பு"],
+        "te": ["ఉప్పు", "టాటా ఉప్పు"]
+      }
+    },
+    {
+      "id": "p-rice-1kg",
+      "name": "Rice 1 kg",
+      "unit_price": "60.00",
+      "opening_stock": 0,
+      "reorder_level": 5,
+      "aliases": {
+        "latin": ["rice", "chawal", "arisi", "biyyam"],
+        "hi": ["चावल"],
+        "ta": ["அரிசி"],
+        "te": ["బియ్యం"]
+      }
+    }
+  ]
+}
