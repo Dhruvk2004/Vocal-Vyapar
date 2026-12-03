@@ -15,5 +15,11 @@ class Settings(BaseSettings):
     demo_shop_id: str = "shop-demo"
     seed_path: str = str(_REPO / "contracts/seed/demo_shop.json")
 
+    # Sign-in (app/deps.py). Firebase checks need only the project id.
+    firebase_project_id: str = "vocalvyapar"
+    worker_sa_email: str | None = None  # the VM's service account, once Niranjan creates it
+    worker_audience: str | None = None  # this service's exact Cloud Run URL
+    worker_auth_dev: bool = False  # local only: accept X-VV-User without a worker token
+
 
 settings = Settings()

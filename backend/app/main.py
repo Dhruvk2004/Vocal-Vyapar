@@ -5,7 +5,10 @@ and answer field, and the error codes.
 """
 from fastapi import FastAPI
 
+from app.deps import check_worker_dev_setting
 from app.routers import account, reads, tools
+
+check_worker_dev_setting()
 
 app = FastAPI(
     title="Vocal Vyapar Ledger API",

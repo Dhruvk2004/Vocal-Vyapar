@@ -35,6 +35,8 @@ def seeded(db_url):
 
     maker = db.sessions(db_url)
     with maker.begin() as session:
+        # Reset keeps accounts on purpose (a helper stays joined); each test starts with none.
+        session.execute(text("TRUNCATE users CASCADE"))
         seed.reset(session, seed.read_seed())
     with maker() as session:
         yield session
