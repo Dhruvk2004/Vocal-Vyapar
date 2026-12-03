@@ -1,8 +1,8 @@
 // The two homes (owner: Dhruv), navigation as R22 settles it from the Saaf Card canvas.
 // Owner (S04): bottom bar Today · Credit · Stock; Today has the summary tiles, Total due, the shop
-// code and today's entries, with Tap to Speak pinned above the bar. Helper (S03): no bar, one home
-// with the Speak mic and their own entries. Both: a ⋮ menu with Language, Replay a recorded call
-// and Sign out.
+// code and the latest entries (See all opens S29), with Tap to Speak pinned above the bar.
+// Helper (S03): no bar, one home with the Speak mic and their latest entries. Both: a ⋮ menu with
+// Language, Replay a recorded call and Sign out.
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -17,6 +17,7 @@ import '../../ledger/today_loader.dart';
 import '../../theme/saaf_tokens.dart';
 import '../account/shop_code_panel.dart';
 import '../credit/credit_tab.dart';
+import '../entries/today_entries_page.dart';
 import '../language/language_picker_screen.dart';
 import '../live/live_call_page.dart';
 import '../replay/replay_screens.dart';
@@ -24,6 +25,9 @@ import '../stock/stock_tab.dart';
 import 'home_parts.dart';
 
 enum HomeTab { today, credit, stock }
+
+/// How many of today's entries a home shows before "See all".
+const homeEntries = 4;
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
@@ -315,6 +319,17 @@ class _TodayList extends StatelessWidget {
   /// The owner's Total due row opens the Credit tab.
   final VoidCallback? onDues;
 
+  void _seeAll(BuildContext context) => unawaited(
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => TodayEntriesPage(
+          today: today,
+          showEnteredBy: me.role == ShopRole.owner,
+        ),
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final owner = me.role == ShopRole.owner;
@@ -357,11 +372,28 @@ class _TodayList extends StatelessWidget {
                 SpeakOrb(onTap: onStart),
                 const SizedBox(height: 28),
               ],
-              Text(
-                owner ? 'Today’s entries' : 'My entries today',
-                style: heading,
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      owner ? 'Today’s entries' : 'My entries today',
+                      style: heading,
+                    ),
+                  ),
+                  if (entries != null && entries.isNotEmpty)
+                    TextButton(
+                      onPressed: () => _seeAll(context),
+                      style: TextButton.styleFrom(
+                        foregroundColor: SaafColors.blueText,
+                        textStyle: SaafType.body.copyWith(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      child: const Text('See all'),
+                    ),
+                ],
               ),
-              const SizedBox(height: 4),
               if (problem != null) ...[
                 ProblemBanner(text: problem),
                 const SizedBox(height: 8),
@@ -383,7 +415,8 @@ class _TodayList extends StatelessWidget {
                   ),
                 )
               else if (entries != null)
-                for (final (i, e) in entries.indexed)
+                // The latest few; "See all" has the rest (S29).
+                for (final (i, e) in entries.take(homeEntries).indexed)
                   EntryRow(entry: e, showEnteredBy: owner, first: i == 0),
             ],
           );
