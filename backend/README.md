@@ -27,7 +27,25 @@ Every route answers 501 `{"detail": "not_built"}` until its PR lands; the fields
 - **Names** come from the person, never the seed: `GET /me` has `name` (null until given); the app asks once and
   sends `PUT /me {name}`. A Google sign-in fills it from the Google account.
 
+## Database
+PostgreSQL 16. Locally: `brew install postgresql@16`, `brew services start postgresql@16`, then
+`createdb vocal_vyapar` (dev) and `createdb vocal_vyapar_test` (tests). From backend/:
+```bash
+../.venv/bin/python -m app.db init       # tables, append-only triggers, the dues and stock views
+../.venv/bin/python -m app.seed load     # the demo shop from contracts/seed/ (once; again changes nothing)
+../.venv/bin/python -m app.seed reset    # back to exactly the seed: before every scenario and every take
+```
+`DATABASE_URL` picks the database (default `postgresql+psycopg://localhost/vocal_vyapar`).
+
+- **Append-only:** `txns`, `txn_lines`, `stock_moves` and `credit_moves` refuse UPDATE and DELETE (Postgres
+  triggers). A mistake is undone by a reversal entry (D3). Dues and stock are sums of moves (views
+  `customer_dues`, `product_stock`); the seed's opening dues and stock are one `opening` entry.
+- **Held sales** wait on their `approvals` row and reach the ledger only when the owner approves.
+- **Reset** keeps accounts, memberships and push devices, so a helper who joined stays joined.
+
 ## Test
 ```bash
 make backend-test
 ```
+The database tests use `TEST_DATABASE_URL` (default the local `vocal_vyapar_test`, which they empty). Without
+Postgres they are skipped and say so; every other test still runs.
