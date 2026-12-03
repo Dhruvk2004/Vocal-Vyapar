@@ -249,6 +249,34 @@ void main() {
       await expectLater(api.me(), _apiError(401, 'unauthenticated'));
     });
 
+    test('signed out, either way: the app is told once per call', () async {
+      var told = 0;
+      final refused = client((_) async => http.Response('', 401))
+        ..onSignedOut = () => told++;
+      await expectLater(refused.get('/me'), _apiError(401, 'unauthenticated'));
+      expect(told, 1);
+
+      token = null;
+      final noSignIn = client((_) async => json({}))
+        ..onSignedOut = () => told++;
+      await expectLater(noSignIn.get('/me'), _apiError(401, 'unauthenticated'));
+      expect(told, 2);
+    });
+
+    test('other refusals and failures are not a sign-out', () async {
+      var told = 0;
+      for (final status in [403, 404, 409, 429, 500]) {
+        final ledger = client(
+          (_) async => json({'detail': 'not_member'}, status),
+        )..onSignedOut = () => told++;
+        await expectLater(
+          ledger.get('/me'),
+          throwsA(isA<AccountApiException>()),
+        );
+      }
+      expect(told, 0);
+    });
+
     test('a server error is server_error', () async {
       final api = HttpAccountApi(
         client((_) async => http.Response('Internal Server Error', 503)),

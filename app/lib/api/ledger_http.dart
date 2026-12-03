@@ -1,6 +1,8 @@
 // The one way the app talks to the Ledger API (owner: Dhruv): HTTPS, the Firebase ID token as
 // `Authorization: Bearer …` on every call (R4), JSON in and out, a time limit, and every failure
-// turned into [AccountApiException] with the contract's error code.
+// turned into [AccountApiException] with the contract's error code. A call the server refuses as
+// signed out (401), or one made with no sign-in at all, also tells [LedgerHttp.onSignedOut], so the
+// app goes back to sign-in from wherever it is.
 import 'dart:async';
 import 'dart:convert';
 
@@ -36,6 +38,10 @@ class LedgerHttp {
   final Duration timeout;
   final http.Client _client;
 
+  /// Called when a call finds the user signed out: no ID token, or the server answers 401. Set
+  /// once the account exists (main.dart), so every Ledger API call shares one way back to sign-in.
+  void Function()? onSignedOut;
+
   Future<Map<String, Object?>> get(String path) => _send('GET', path);
 
   Future<Map<String, Object?>> post(String path, Map<String, Object?> body) =>
@@ -48,6 +54,7 @@ class LedgerHttp {
   ]) async {
     final token = await idToken();
     if (token == null) {
+      onSignedOut?.call();
       throw const AccountApiException(401, 'unauthenticated');
     }
     final route = path.startsWith('/') ? path.substring(1) : path;
@@ -74,6 +81,7 @@ class LedgerHttp {
       }
       return json;
     }
+    if (response.statusCode == 401) onSignedOut?.call();
     throw AccountApiException(
       response.statusCode,
       errorCode(response.statusCode, json),

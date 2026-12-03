@@ -120,7 +120,7 @@ class AccountController extends ChangeNotifier {
           );
           return null;
         case 'unauthenticated':
-          await _signedOutByServer();
+          await signedOutByServer();
           return null;
         default:
           return unreachableMessage;
@@ -147,15 +147,20 @@ class AccountController extends ChangeNotifier {
         case 'not_member':
           _set(AccountStatus.needsShopCode);
         case 'unauthenticated':
-          await _signedOutByServer();
+          await signedOutByServer();
         default:
           _set(AccountStatus.failed, notice: unreachableMessage);
       }
     }
   }
 
-  Future<void> _signedOutByServer() async {
+  /// The server says this sign-in is no good (401 from any Ledger API call): back to sign-in with a
+  /// note. Safe to call more than once: one refused call can report it twice.
+  Future<void> signedOutByServer() async {
+    if (_status == AccountStatus.signedOut) return;
+    _set(AccountStatus.signedOut, notice: signedOutNotice);
     await auth.signOut();
-    _set(AccountStatus.signedOut, notice: 'Please sign in again.');
   }
+
+  static const signedOutNotice = 'Please sign in again.';
 }

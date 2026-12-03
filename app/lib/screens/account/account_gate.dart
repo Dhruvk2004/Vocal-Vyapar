@@ -10,7 +10,7 @@ import 'account_parts.dart';
 import 'shop_code_screen.dart';
 import 'sign_in_screen.dart';
 
-class AccountGate extends StatelessWidget {
+class AccountGate extends StatefulWidget {
   const AccountGate({
     super.key,
     required this.account,
@@ -25,7 +25,47 @@ class AccountGate extends StatelessWidget {
   final String? demoHint;
 
   @override
+  State<AccountGate> createState() => _AccountGateState();
+}
+
+class _AccountGateState extends State<AccountGate> {
+  late bool _wasInShop;
+
+  @override
+  void initState() {
+    super.initState();
+    _wasInShop = widget.account.status == AccountStatus.ready;
+    widget.account.addListener(_onAccount);
+  }
+
+  @override
+  void didUpdateWidget(AccountGate old) {
+    super.didUpdateWidget(old);
+    if (old.account != widget.account) {
+      old.account.removeListener(_onAccount);
+      widget.account.addListener(_onAccount);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.account.removeListener(_onAccount);
+    super.dispose();
+  }
+
+  /// Leaving the app (signed out by the server, or no longer in a shop) closes every page opened
+  /// on top of it, the counter and an approval included, so the account screen is what shows.
+  void _onAccount() {
+    final inShop = widget.account.status == AccountStatus.ready;
+    if (_wasInShop && !inShop && mounted) {
+      Navigator.of(context).popUntil((route) => route.isFirst);
+    }
+    _wasInShop = inShop;
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final account = widget.account;
     return ListenableBuilder(
       listenable: account,
       builder: (context, _) => switch (account.status) {
@@ -35,10 +75,10 @@ class AccountGate extends StatelessWidget {
         ),
         AccountStatus.signedOut => SignInScreen(
           account: account,
-          demoHint: demoHint,
+          demoHint: widget.demoHint,
         ),
         AccountStatus.needsShopCode => ShopCodeScreen(account: account),
-        AccountStatus.ready => home(context, account.me!),
+        AccountStatus.ready => widget.home(context, account.me!),
         AccountStatus.failed => AccountProblemScreen(
           title: 'Can’t open your shop',
           message: account.notice ?? AccountController.unreachableMessage,

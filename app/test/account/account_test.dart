@@ -281,6 +281,30 @@ void main() {
       expect(auth.currentUser, isNull);
     });
 
+    test('signed out by the server from inside the app', () async {
+      await account.signIn(DemoAccounts.ownerEmail, DemoAccounts.password);
+      expect(account.status, AccountStatus.ready);
+      var changes = 0;
+      account.addListener(() => changes++);
+
+      await Future.wait([
+        account.signedOutByServer(),
+        account.signedOutByServer(),
+      ]);
+      expect(account.status, AccountStatus.signedOut);
+      expect(account.notice, AccountController.signedOutNotice);
+      expect(auth.currentUser, isNull);
+      expect(changes, 1, reason: 'one refused call can report it twice');
+    });
+
+    test('after signing out yourself, a late refusal adds no note', () async {
+      await account.signIn(DemoAccounts.ownerEmail, DemoAccounts.password);
+      await account.signOut();
+      await account.signedOutByServer();
+      expect(account.status, AccountStatus.signedOut);
+      expect(account.notice, isNull);
+    });
+
     test('password reset never says whether the account exists', () async {
       expect(
         await account.sendPasswordReset('nobody@demo.test'),
