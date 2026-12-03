@@ -27,6 +27,15 @@ Every route answers 501 `{"detail": "not_built"}` until its PR lands; the fields
 - **Names** come from the person, never the seed: `GET /me` has `name` (null until given); the app asks once and
   sends `PUT /me {name}`. A Google sign-in fills it from the Google account.
 
+## Sign-in
+Every route checks who is calling (`app/deps.py`); shop and role always come from the membership row.
+- **App routes:** the Firebase ID token, checked against `FIREBASE_PROJECT_ID` (default `vocalvyapar`). The user
+  row is created on the first call. 401 `unauthenticated`, 403 `not_member`, 403 `owner_only`.
+- **Tool routes:** the worker's Google ID token, accepted only from `WORKER_SA_EMAIL` with audience
+  `WORKER_AUDIENCE` (this service's URL), plus `X-VV-User`. Both unset = every worker call is 401.
+- **Local work on the worker:** `WORKER_AUTH_DEV=true` accepts `X-VV-User` without a token. Never on Cloud Run
+  (the service refuses to start with it there).
+
 ## Database
 PostgreSQL 16. Locally: `brew install postgresql@16`, `brew services start postgresql@16`, then
 `createdb vocal_vyapar` (dev) and `createdb vocal_vyapar_test` (tests). From backend/:

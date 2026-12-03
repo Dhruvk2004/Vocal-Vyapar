@@ -2,10 +2,27 @@
 import pytest
 from fastapi.testclient import TestClient
 
+from app import deps
 from app.main import app
+from app.models import User
 from app.routers.tools import TOOL_NAMES
 
 client = TestClient(app)
+OWNER = deps.Member(user_id="uid-test", name="Test", shop_id="shop-demo", role="owner", via="app")
+
+
+@pytest.fixture(autouse=True)
+def signed_in_owner():
+    """These tests are about the contract's shape; sign-in is tested in test_auth.py."""
+    app.dependency_overrides.update({
+        deps.current_user: lambda: User(id="uid-test", name="Test"),
+        deps.current_member: lambda: OWNER,
+        deps.current_owner: lambda: OWNER,
+        deps.worker_member: lambda: OWNER,
+        deps.approval_reader: lambda: OWNER,
+    })
+    yield
+    app.dependency_overrides.clear()
 SPEC = app.openapi()
 SCHEMAS = SPEC["components"]["schemas"]
 WORKER = {"X-VV-User": "uid-test"}
@@ -126,6 +143,7 @@ def test_bad_items_are_refused_before_any_logic(items):
 
 
 def test_tools_need_the_person_in_the_room():
+    app.dependency_overrides.clear()
     response = client.post("/tools/lookup_customer", json={"name": "Meena didi"})
     assert response.status_code == 422
 
