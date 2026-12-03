@@ -20,6 +20,7 @@ import '../credit/credit_tab.dart';
 import '../language/language_picker_screen.dart';
 import '../live/live_call_page.dart';
 import '../replay/replay_screens.dart';
+import '../stock/stock_tab.dart';
 import 'home_parts.dart';
 
 enum HomeTab { today, credit, stock }
@@ -57,6 +58,11 @@ class _HomeScreenState extends State<HomeScreen> {
     isSample: widget.reads.isSample,
     what: 'the credit list',
   );
+  late final ReadLoader<List<StockItem>> _stock = ReadLoader(
+    widget.reads.stockList,
+    isSample: widget.reads.isSample,
+    what: 'the stock list',
+  );
   HomeTab _tab = HomeTab.today;
 
   bool get _owner => widget.me.role == ShopRole.owner;
@@ -71,19 +77,28 @@ class _HomeScreenState extends State<HomeScreen> {
   void dispose() {
     _today.dispose();
     _credit.dispose();
+    _stock.dispose();
     super.dispose();
   }
 
-  /// Today's list, and the owner's credit (S26 is owner only).
+  /// Today's list, and the owner's credit and stock (S26, S27 are owner only).
   void _reload() {
     unawaited(_today.load());
-    if (_owner) unawaited(_credit.load());
+    if (_owner) {
+      unawaited(_credit.load());
+      unawaited(_stock.load());
+    }
   }
 
   void _select(HomeTab tab) {
     setState(() => _tab = tab);
-    // Opening Credit shows the latest dues.
-    if (tab == HomeTab.credit && !_credit.loading) unawaited(_credit.load());
+    // Opening Credit or Stock shows the latest.
+    final loader = switch (tab) {
+      HomeTab.today => null,
+      HomeTab.credit => _credit,
+      HomeTab.stock => _stock,
+    };
+    if (loader != null && !loader.loading) unawaited(loader.load());
   }
 
   Future<void> _openCounter() async {
@@ -147,11 +162,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     onDues: () => _select(HomeTab.credit),
                   ),
                   CreditTab(credit: _credit, onSpeak: start),
-                  const _ComingTab(
-                    icon: Icons.inventory_2_outlined,
-                    title: 'Stock',
-                    body: 'What’s running low or out will show here.',
-                  ),
+                  StockTab(stock: _stock, onSpeak: start),
                 ],
               )
             : _TodayList(today: _today, me: widget.me, onStart: start),
@@ -399,41 +410,6 @@ class _TodayList extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// Stock until its screen (S27) comes in the next PR.
-class _ComingTab extends StatelessWidget {
-  const _ComingTab({
-    required this.icon,
-    required this.title,
-    required this.body,
-  });
-
-  final IconData icon;
-  final String title;
-  final String body;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 12,
-          children: [
-            Icon(icon, size: 48, color: SaafColors.textMuted),
-            Text(title, style: SaafType.title),
-            Text(
-              body,
-              textAlign: TextAlign.center,
-              style: SaafType.body.copyWith(color: SaafColors.textMuted),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

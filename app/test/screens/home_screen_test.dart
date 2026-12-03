@@ -67,6 +67,14 @@ class CountingReads implements LedgerReads {
     creditCalls++;
     return _inner.creditList();
   }
+
+  int stockCalls = 0;
+
+  @override
+  Future<List<StockItem>> stockList() {
+    stockCalls++;
+    return _inner.stockList();
+  }
 }
 
 void main() {
@@ -205,7 +213,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.textContaining('running low'), findsOneWidget);
+      expect(find.text('Low stock'), findsOneWidget);
 
       await tester.tap(find.text('Today'));
       await tester.pumpAndSettle();
@@ -231,6 +239,7 @@ void main() {
         expect(find.byType(HomeScreen), findsOneWidget);
         expect(reads.entryCalls, 2, reason: 'what was saved shows (G7)');
         expect(reads.creditCalls, 2, reason: 'and the dues it changed');
+        expect(reads.stockCalls, 2, reason: 'and the stock');
         expect(links.single.calls.last, 'disconnect');
       },
     );
@@ -243,6 +252,20 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Pappu'), findsOneWidget);
       await tester.tap(find.bySemanticsLabel('Speak, record a payment'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CounterScreen), findsOneWidget);
+    });
+
+    testWidgets('the Stock tab’s mic opens the counter', (tester) async {
+      await pump(tester, owner);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text('Stock'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('Speak, add new stock'));
       await tester.pumpAndSettle();
       expect(find.byType(CounterScreen), findsOneWidget);
     });
@@ -294,6 +317,7 @@ void main() {
 
       expect(find.byType(NavigationBar), findsNothing);
       expect(reads.creditCalls, 0, reason: 'the credit list is the owner’s');
+      expect(reads.stockCalls, 0, reason: 'so is the stock list');
       expect(find.text('Helper'), findsOneWidget);
       expect(find.text('Speak'), findsOneWidget);
       expect(find.text('My entries today'), findsOneWidget);
