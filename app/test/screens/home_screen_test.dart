@@ -16,6 +16,7 @@ import 'package:vocal_vyapar/ledger/ledger_reads.dart';
 import 'package:vocal_vyapar/ledger/sample_ledger.dart';
 import 'package:vocal_vyapar/notify/approval_pushes.dart';
 import 'package:vocal_vyapar/screens/approval/approval_screen.dart';
+import 'package:vocal_vyapar/screens/bill/bill_screen.dart';
 import 'package:vocal_vyapar/screens/counter/counter_screen.dart';
 import 'package:vocal_vyapar/screens/entries/today_entries_page.dart';
 import 'package:vocal_vyapar/screens/home/home_parts.dart';
@@ -84,6 +85,14 @@ class CountingReads implements LedgerReads {
   Future<List<StockItem>> stockList() {
     stockCalls++;
     return _inner.stockList();
+  }
+
+  final billCalls = <String>[];
+
+  @override
+  Future<Bill> bill(String entryId) {
+    billCalls.add(entryId);
+    return _inner.bill(entryId);
   }
 }
 
@@ -449,6 +458,62 @@ void main() {
       await tester.tap(find.text('Sign out'));
       await tester.pumpAndSettle();
       expect(signedOut, 1);
+    });
+  });
+
+  group('bills (S23)', () {
+    Finder row(Type type, String customer) => find.ancestor(
+      of: find.textContaining(customer),
+      matching: find.byType(type),
+    );
+
+    testWidgets('a saved entry opens its bill; others open nothing', (
+      tester,
+    ) async {
+      final reads = await pump(tester, owner, size: const Size(390, 2400));
+
+      await tester.tap(row(EntryRow, 'Pappu'));
+      await tester.pumpAndSettle();
+      expect(find.byType(BillScreen), findsNothing, reason: 'rejected');
+      await tester.tap(row(EntryRow, 'Khan bhai'));
+      await tester.pumpAndSettle();
+      expect(find.byType(BillScreen), findsNothing, reason: 'held');
+
+      await tester.tap(row(EntryRow, 'Ravi anna'));
+      await tester.pumpAndSettle();
+      expect(find.byType(BillScreen), findsOneWidget);
+      expect(find.text('Bill · Ravi anna'), findsOneWidget);
+      expect(reads.billCalls, ['txn-0070']);
+
+      await tester.tap(find.text('Back'));
+      await tester.pumpAndSettle();
+      expect(find.byType(HomeScreen), findsOneWidget);
+    });
+
+    testWidgets('See all opens a saved entry’s bill too', (tester) async {
+      final reads = await pump(tester, owner, size: const Size(390, 2400));
+      await tester.tap(find.text('See all'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(row(FullEntryRow, 'Meena didi').first);
+      await tester.pumpAndSettle();
+      expect(find.byType(BillScreen), findsNothing, reason: 'undone');
+
+      await tester.tap(row(FullEntryRow, 'Lakshmi garu'));
+      await tester.pumpAndSettle();
+      expect(find.text('Bill · Lakshmi garu'), findsOneWidget);
+      expect(reads.billCalls, ['txn-0031']);
+
+      await tester.tap(find.text('Back'));
+      await tester.pumpAndSettle();
+      expect(find.byType(TodayEntriesPage), findsOneWidget);
+    });
+
+    testWidgets('a helper opens the bill of their own sale', (tester) async {
+      await pump(tester, helper, size: const Size(390, 2400));
+      await tester.tap(row(EntryRow, 'Ravi anna'));
+      await tester.pumpAndSettle();
+      expect(find.text('Bill · Ravi anna'), findsOneWidget);
     });
   });
 

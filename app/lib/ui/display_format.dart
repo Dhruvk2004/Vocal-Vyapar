@@ -56,3 +56,22 @@ String formatClock(DateTime t) {
   final m = t.minute.toString().padLeft(2, '0');
   return ('${h.toString().padLeft(2, '0')}:$m', t.hour < 12 ? 'am' : 'pm');
 }
+
+const _months = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+
+/// A bill's date and time: "3 Dec 2026, 10:22 am".
+String formatBillTime(DateTime t) =>
+    '${t.day} ${_months[t.month - 1]} ${t.year}, ${formatClock(t)}';

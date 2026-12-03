@@ -27,6 +27,9 @@ class ListReads implements LedgerReads {
 
   @override
   Future<List<StockItem>> stockList() => throw UnimplementedError();
+
+  @override
+  Future<Bill> bill(String entryId) => throw UnimplementedError();
 }
 
 void main() {
