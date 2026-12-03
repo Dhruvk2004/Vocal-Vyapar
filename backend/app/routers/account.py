@@ -11,6 +11,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app import livekit
 from app.deps import AppMember, AppUser, SessionDep
 from app.models import JoinAttempt, Membership, Shop, User
 from app.routers._stub import errors, not_built
@@ -23,6 +24,7 @@ NOT_MEMBER = HTTPException(status_code=404, detail="not_member")
 WRONG_CODE = HTTPException(status_code=404, detail="wrong_code")
 ALREADY_MEMBER = HTTPException(status_code=409, detail="already_member")
 TOO_MANY_TRIES = HTTPException(status_code=429, detail="too_many_tries")
+NOT_CONFIGURED = HTTPException(status_code=503, detail="not_configured")
 
 WRONG_TRIES_ALLOWED = 5
 WRONG_TRIES_WINDOW = timedelta(minutes=15)
@@ -107,11 +109,24 @@ def join_shop(body: JoinIn, session: SessionDep, user: AppUser):
 @router.post(
     "/livekit/token",
     response_model=TokenOut,
-    responses=errors(_401="unauthenticated", _403="not_member", _429="too_many_tries"),
+    responses=errors(
+        _401="unauthenticated", _403="not_member", _429="too_many_tries", _503="not_configured (LiveKit keys missing)"
+    ),
 )
-async def livekit_token(body: TokenIn, member: AppMember):
-    """A new room for this sitting, with the agent dispatched into it (contract 3 steps 1–5)."""
-    raise not_built()
+def livekit_token(body: TokenIn, member: AppMember):
+    """A new room for this sitting, with the agent dispatched into it (contract 3 steps 1–5).
+
+    10 a minute per person (step 1): the app asks once per mic tap after a sitting ends, so more means a loop.
+    """
+    if not livekit.token_requests.allow(member.user_id):
+        raise TOO_MANY_TRIES
+    try:
+        granted = livekit.room_token(
+            user_id=member.user_id, shop_id=member.shop_id, role=member.role, language=body.language
+        )
+    except livekit.NotConfigured:
+        raise NOT_CONFIGURED from None
+    return TokenOut(url=granted.url, token=granted.token, room=granted.room)
 
 
 @router.post("/devices", response_model=Ok, responses=errors(_401="unauthenticated", _403="not_member"))

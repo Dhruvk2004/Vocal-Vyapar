@@ -45,8 +45,8 @@ ROUTES = {
     *{("POST", f"/tools/{name}") for name in TOOL_NAMES},
 }
 
-# Routes whose logic has landed; their behaviour is tested in their own files (test_account.py).
-BUILT = {("GET", "/me"), ("PUT", "/me"), ("POST", "/shops/join")}
+# Routes whose logic has landed; their behaviour is tested in their own files (test_account.py, test_livekit.py).
+BUILT = {("GET", "/me"), ("PUT", "/me"), ("POST", "/shops/join"), ("POST", "/livekit/token")}
 
 # Every field that carries money, by name. A new money field must be added here.
 MONEY_FIELDS = {
