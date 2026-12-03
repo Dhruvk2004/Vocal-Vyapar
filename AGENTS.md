@@ -107,7 +107,8 @@ reads role and shop from the account's membership row (D24), never from the requ
 
 | Route (in the Ledger API, D25) | App sends | Server returns |
 |---|---|---|
-| `GET /me` | nothing | `{user_id, role: "owner"\|"helper", shop_id, shop_name, shop_code?}` (`shop_code` for owners only); 404 `not_member` if the account has no shop yet (creates the user row on first call) |
+| `GET /me` | nothing | `{user_id, name, role: "owner"\|"helper", shop_id, shop_name, shop_code?}` (`shop_code` for owners only; `name` always present, null until the person gives it, filled from the Google account on a Google sign-in); 404 `not_member` if the account has no shop yet (creates the user row on first call) |
+| `PUT /me` | `{name}` (1–40 characters after trimming; asked once by the app when `name` is null, 4 Dec) | the same answer as `GET /me`; 422 for a blank or too-long name, 404 `not_member` |
 | `POST /shops/join` | `{code}` (6 characters, capital letters and digits) | `{shop_id, shop_name, role: "helper"}`; errors `wrong_code` 404, `already_member` 409, `too_many_tries` 429 |
 | `POST /livekit/token` | `{language: "hi"\|"ta"\|"te"\|"en"}` | `{url, token, room}` |
 

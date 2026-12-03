@@ -13,6 +13,10 @@ EntryKind = Literal["sale", "payment", "restock"]
 EntryStatus = Literal["saved", "pending", "rejected", "expired", "undone"]
 ApprovalStatus = Literal["pending", "approved", "rejected", "expired"]
 
+FALLBACK_NAME = (
+    'Name of {who}. Never empty: "Owner" or "Helper" (by role) while that person has no name yet (PUT /me).'
+)
+
 
 class EntryItem(Strict):
     name: str
@@ -29,7 +33,7 @@ class Entry(Strict):
     items: list[EntryItem] = Field(description="Empty for a payment.")
     amount: Money = Field(description='Sale total or payment received; "0.00" for a restock.')
     payment: Payment | None = Field(description='Cash or credit for a sale, "cash" for a payment, null for a restock.')
-    entered_by: str = Field(description="Name of whoever spoke it.")
+    entered_by: str = Field(description=FALLBACK_NAME.format(who="whoever spoke it"))
     status: EntryStatus
     approval_id: str | None = Field(default=None, description="Set while pending, so the owner can open it.")
 
@@ -95,7 +99,7 @@ class Bill(Strict):
     shop_name: str
     customer: str | None = Field(default=None, description="Null for a walk-in cash sale.")
     time: AwareDatetime
-    entered_by: str
+    entered_by: str = Field(description=FALLBACK_NAME.format(who="whoever spoke it"))
     items: list[BillItem]
     total: Money
     payment: Payment
@@ -119,7 +123,7 @@ class ApprovalDetail(Strict):
 
     id: str
     draft_id: str
-    helper: str = Field(description="Name of the helper who asked.")
+    helper: str = Field(description=FALLBACK_NAME.format(who="the helper who asked"))
     reason: HoldReason
     reasons: list[HoldReason]
     held_since: AwareDatetime
@@ -155,7 +159,7 @@ class LedgerLine(Strict):
     kind: Literal["sale", "payment", "undo"]
     amount: Money
     items: list[EntryItem]
-    entered_by: str
+    entered_by: str = Field(description=FALLBACK_NAME.format(who="whoever spoke it"))
     approved_by: str | None = None
     running_due: Money
 

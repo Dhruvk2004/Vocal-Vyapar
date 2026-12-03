@@ -3,7 +3,7 @@ from fastapi import APIRouter
 
 from app.deps import AppCaller
 from app.routers._stub import errors, not_built
-from app.schemas.account import DeviceIn, JoinIn, JoinOut, Me, TokenIn, TokenOut
+from app.schemas.account import DeviceIn, JoinIn, JoinOut, Me, NameIn, TokenIn, TokenOut
 from app.schemas.common import Ok
 
 router = APIRouter(tags=["account"])
@@ -12,6 +12,13 @@ router = APIRouter(tags=["account"])
 @router.get("/me", response_model=Me, responses=errors(_401="unauthenticated", _404="not_member"))
 async def me(caller: AppCaller):
     """Who this account is, in which shop. Creates the user row on the first call."""
+    raise not_built()
+
+
+@router.put("/me", response_model=Me, responses=errors(_401="unauthenticated", _404="not_member"))
+async def set_my_name(body: NameIn, caller: AppCaller):
+    """Saves the person's name, asked once by the app when GET /me has none. It is what Today shows as
+    "entered by", the helper's name on an approval, and the name in the owner's push."""
     raise not_built()
 
 
