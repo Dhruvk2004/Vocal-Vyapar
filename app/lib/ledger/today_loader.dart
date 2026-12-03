@@ -66,9 +66,12 @@ class TodayLoader extends ChangeNotifier {
   }
 }
 
-String readProblem(String code) => switch (code) {
+String readProblem(
+  String code, {
+  String what = 'today’s entries',
+}) => switch (code) {
   'unreachable' =>
     'Can’t reach the server. Check the internet and pull down to try again.',
   'unauthenticated' => 'You’ve been signed out. Sign in again.',
-  _ => 'Couldn’t load today’s entries. Pull down to try again.',
+  _ => 'Couldn’t load $what. Pull down to try again.',
 };

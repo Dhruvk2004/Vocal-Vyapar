@@ -42,11 +42,44 @@ class SampleLedgerReads implements LedgerReads {
       salesToday: '524.00',
       totalDue: '1520.00',
       customersWithDues: 5,
-      cashInDrawer: '414.00',
+      cashInDrawer: '514.00',
       creditGiven: '110.00',
-      creditRepaid: '0.00',
+      creditRepaid: '100.00',
     );
   }
+
+  @override
+  Future<CreditList> creditList() async {
+    await _wait();
+    if (role != ShopRole.owner) {
+      throw const LedgerReadException('forbidden');
+    }
+    return credit;
+  }
+
+  /// Pappu is over his limit (his credit sale today was rejected); Khan bhai paid ₹100 back.
+  static const credit = CreditList(
+    totalDue: '1520.00',
+    customersWithDues: 5,
+    overLimit: 1,
+    customers: [
+      CreditCustomer(
+        name: 'Pappu',
+        due: '650.00',
+        limit: '500.00',
+        overBy: '150.00',
+      ),
+      CreditCustomer(name: 'Lakshmi garu', due: '340.00', limit: '600.00'),
+      CreditCustomer(name: 'Meena didi', due: '240.00', limit: '1000.00'),
+      CreditCustomer(
+        name: 'Khan bhai',
+        due: '210.00',
+        limit: '800.00',
+        receivedToday: '100.00',
+      ),
+      CreditCustomer(name: 'Ravi anna', due: '80.00', limit: '300.00'),
+    ],
+  );
 
   Future<void> _wait() =>
       latency == Duration.zero ? Future.value() : Future.delayed(latency);

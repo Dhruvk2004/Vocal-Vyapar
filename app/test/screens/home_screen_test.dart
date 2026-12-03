@@ -59,6 +59,14 @@ class CountingReads implements LedgerReads {
 
   @override
   Future<TodaySummary> todaySummary() => _inner.todaySummary();
+
+  int creditCalls = 0;
+
+  @override
+  Future<CreditList> creditList() {
+    creditCalls++;
+    return _inner.creditList();
+  }
 }
 
 void main() {
@@ -143,9 +151,9 @@ void main() {
         expect(find.text(SampleDataNote.text), findsOneWidget);
         expect(find.text('Today’s summary'), findsOneWidget);
         expect(find.bySemanticsLabel('Sales today ₹524'), findsOneWidget);
-        expect(find.bySemanticsLabel('Cash in drawer ₹414'), findsOneWidget);
+        expect(find.bySemanticsLabel('Cash in drawer ₹514'), findsOneWidget);
         expect(find.bySemanticsLabel('Credit given ₹110'), findsOneWidget);
-        expect(find.bySemanticsLabel('Credit repaid ₹0'), findsOneWidget);
+        expect(find.bySemanticsLabel('Credit repaid ₹100'), findsOneWidget);
         expect(
           find.bySemanticsLabel('Total due ₹1,520, 5 customers'),
           findsOneWidget,
@@ -188,7 +196,7 @@ void main() {
       await pump(tester, owner);
       await tester.tap(find.text('Credit'));
       await tester.pumpAndSettle();
-      expect(find.text('Customer dues'), findsOneWidget);
+      expect(find.text('Total credit due'), findsOneWidget);
 
       await tester.tap(
         find.descendant(
@@ -222,15 +230,28 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(HomeScreen), findsOneWidget);
         expect(reads.entryCalls, 2, reason: 'what was saved shows (G7)');
+        expect(reads.creditCalls, 2, reason: 'and the dues it changed');
         expect(links.single.calls.last, 'disconnect');
       },
     );
+
+    testWidgets('the Credit tab’s payment mic opens the counter', (
+      tester,
+    ) async {
+      await pump(tester, owner);
+      await tester.tap(find.text('Credit'));
+      await tester.pumpAndSettle();
+      expect(find.text('Pappu'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Speak, record a payment'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CounterScreen), findsOneWidget);
+    });
 
     testWidgets('Total due opens the Credit tab', (tester) async {
       await pump(tester, owner);
       await tester.tap(find.bySemanticsLabel('Total due ₹1,520, 5 customers'));
       await tester.pumpAndSettle();
-      expect(find.text('Customer dues'), findsOneWidget);
+      expect(find.text('Total credit due'), findsOneWidget);
     });
 
     testWidgets('the tiles the server doesn’t send are left out', (
@@ -269,9 +290,10 @@ void main() {
     testWidgets('no bar; the Speak mic and only their own entries', (
       tester,
     ) async {
-      await pump(tester, helper);
+      final reads = await pump(tester, helper);
 
       expect(find.byType(NavigationBar), findsNothing);
+      expect(reads.creditCalls, 0, reason: 'the credit list is the owner’s');
       expect(find.text('Helper'), findsOneWidget);
       expect(find.text('Speak'), findsOneWidget);
       expect(find.text('My entries today'), findsOneWidget);

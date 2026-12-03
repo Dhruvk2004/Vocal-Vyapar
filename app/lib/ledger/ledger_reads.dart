@@ -1,5 +1,5 @@
 // The Ledger API's read side for the homes (owner: Dhruv). Fields are the ones AGENTS.md contract 2
-// lists for "Today's entries" (S03, S04, S29) and "Today summary" (S04); paths and JSON names are
+// lists for "Today's entries" (S03, S04, S29), "Today summary" (S04) and "Credit list" (S26); paths and JSON names are
 // Khushbu's call, so the HTTP client and its parsing come when contract 2 is merged. Money stays
 // the decimal string the server sent: the app shows it and adds nothing up (rule 3).
 import 'package:flutter/foundation.dart';
@@ -14,6 +14,9 @@ abstract interface class LedgerReads {
 
   /// Owner only.
   Future<TodaySummary> todaySummary();
+
+  /// Owner only: who owes what (S26).
+  Future<CreditList> creditList();
 }
 
 enum PaymentKind {
@@ -95,6 +98,48 @@ class TodaySummary {
   final String? cashInDrawer;
   final String? creditGiven;
   final String? creditRepaid;
+}
+
+/// S26: the shop's credit, and each customer who owes.
+@immutable
+class CreditList {
+  const CreditList({
+    required this.totalDue,
+    required this.customersWithDues,
+    required this.overLimit,
+    required this.customers,
+  });
+
+  /// A decimal string.
+  final String totalDue;
+  final int customersWithDues;
+
+  /// How many customers are over their credit limit.
+  final int overLimit;
+  final List<CreditCustomer> customers;
+}
+
+@immutable
+class CreditCustomer {
+  const CreditCustomer({
+    required this.name,
+    required this.due,
+    required this.limit,
+    this.overBy,
+    this.receivedToday,
+  });
+
+  final String name;
+
+  /// Decimal strings, as the server sent them.
+  final String due;
+  final String limit;
+
+  /// Set when the due is over the limit.
+  final String? overBy;
+
+  /// Set when the customer paid something back today.
+  final String? receivedToday;
 }
 
 /// Thrown when a read fails; [code] as in contract 3 (`unreachable`, `unauthenticated`, …).
