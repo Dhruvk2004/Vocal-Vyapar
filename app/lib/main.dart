@@ -10,7 +10,16 @@ import 'account/account_controller.dart';
 import 'account/auth_service.dart';
 import 'account/fake_account.dart';
 import 'account/firebase_auth_service.dart';
+import 'account/http_account_api.dart';
+import 'api/ledger_http.dart';
+import 'call/call_room.dart';
+import 'call/call_token.dart';
+import 'call/live_sitting.dart';
+import 'call/livekit_room_link.dart';
+import 'call/mic_permission.dart';
+import 'events/livekit_room_feed.dart';
 import 'language/call_language.dart';
+import 'state/call_controller.dart';
 import 'screens/account/account_gate.dart';
 import 'screens/language/language_picker_screen.dart';
 import 'screens/replay/replay_screens.dart';
@@ -25,6 +34,11 @@ const useFirebaseAuth = bool.fromEnvironment('FIREBASE_AUTH');
 /// Firebase uid, passed at build time, never committed.
 const demoOwnerUid = String.fromEnvironment('DEMO_OWNER_UID');
 
+/// The Ledger API (contract 3), e.g. `--dart-define=LEDGER_API_URL=https://…`. HTTPS, or plain
+/// HTTP to this computer for the dev token maker (`app/tool/dev_token.py --serve`). Without it
+/// there is no live counter, only replays.
+const ledgerApiUrl = String.fromEnvironment('LEDGER_API_URL');
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   registerFontLicenses();
@@ -33,32 +47,67 @@ Future<void> main() async {
   )..load();
   final AuthService auth;
   final AccountApi api;
+  // Firebase ID token on every call; the demo token in demo mode (accepted by the dev token maker).
+  LedgerHttp? ledger;
   if (useFirebaseAuth) {
     // Reads android/app/google-services.json (gitignored) through the google-services plugin.
     await Firebase.initializeApp();
     final firebase = await FirebaseAuthService.restore();
     auth = firebase;
-    // Contract 3 client arrives in the next PR; until then a local stand-in answers GET /me.
-    api = FakeAccountApi.standIn(
-      idToken: firebase.idToken,
-      callerUid: () => firebase.currentUser?.uid,
-      ownerUid: demoOwnerUid,
-    );
+    if (ledgerApiUrl.isNotEmpty) {
+      ledger = LedgerHttp(
+        baseUrl: Uri.parse(ledgerApiUrl),
+        idToken: firebase.idToken,
+      );
+      api = HttpAccountApi(ledger);
+    } else {
+      // No Ledger API yet: a local stand-in answers GET /me (R21).
+      api = FakeAccountApi.standIn(
+        idToken: firebase.idToken,
+        callerUid: () => firebase.currentUser?.uid,
+        ownerUid: demoOwnerUid,
+      );
+    }
   } else {
     const latency = Duration(milliseconds: 600);
     final fake = FakeAuthService.demo(latency: latency);
     auth = fake;
     api = FakeAccountApi.demo(idToken: fake.idToken, latency: latency);
+    if (ledgerApiUrl.isNotEmpty) {
+      ledger = LedgerHttp(
+        baseUrl: Uri.parse(ledgerApiUrl),
+        idToken: fake.idToken,
+      );
+    }
   }
+  final tokens = ledger == null ? null : HttpCallTokenApi(ledger);
   final account = AccountController(auth: auth, api: api)..start();
   runApp(
     VocalVyaparApp(
       account: account,
       languages: languages,
       demoHint: useFirebaseAuth ? null : DemoAccounts.hint,
+      newSitting: tokens == null
+          ? null
+          : () => liveSitting(tokens, () => languages.language),
     ),
   );
 }
+
+/// One live sitting on a real LiveKit room, in the language picked on this phone (S31).
+LiveSitting liveSitting(
+  CallTokenApi tokens,
+  CallLanguage? Function() language,
+) => LiveSitting(
+  tokens: tokens,
+  language: () => language() ?? CallLanguage.hi,
+  room: CallRoom(
+    newLink: LiveKitRoomLink.new,
+    mic: const SystemMicPermission(),
+  ),
+  feedFor: (link) => LiveKitRoomFeed((link as LiveKitRoomLink).room),
+  calls: CallController(),
+);
 
 class VocalVyaparApp extends StatelessWidget {
   const VocalVyaparApp({
@@ -66,6 +115,7 @@ class VocalVyaparApp extends StatelessWidget {
     required this.account,
     required this.languages,
     this.demoHint,
+    this.newSitting,
   });
 
   final AccountController account;
@@ -73,6 +123,9 @@ class VocalVyaparApp extends StatelessWidget {
   /// The agent's starting language, kept on this phone (S31).
   final LanguageController languages;
   final String? demoHint;
+
+  /// Set when the Ledger API's token route is configured: the live counter.
+  final LiveSitting Function()? newSitting;
 
   @override
   Widget build(BuildContext context) {
@@ -83,14 +136,15 @@ class VocalVyaparApp extends StatelessWidget {
       home: AccountGate(
         account: account,
         demoHint: demoHint,
-        // Signed in and in a shop: pick the language once, then the app. Replay mode until the
-        // LiveKit call (P2) exists.
+        // Signed in and in a shop: pick the language once, then the app: the live counter when the
+        // token route is configured, and replays.
         home: (context, me) => LanguageGate(
           languages: languages,
           home: ReplayPickerScreen(
             me: me,
             onSignOut: account.signOut,
             languages: languages,
+            newSitting: newSitting,
           ),
         ),
       ),

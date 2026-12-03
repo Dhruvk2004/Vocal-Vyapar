@@ -13,6 +13,7 @@ class MicOrb extends StatelessWidget {
     required this.orb,
     required this.muted,
     required this.onToggleMute,
+    this.onStart,
   });
 
   final SessionStatus status;
@@ -20,9 +21,13 @@ class MicOrb extends StatelessWidget {
   final bool muted;
   final VoidCallback onToggleMute;
 
+  /// Set while no sitting is running: tapping the orb starts one (R6, next mic tap rejoins).
+  final VoidCallback? onStart;
+
   bool get _enabled => status == SessionStatus.ready;
 
   String get label {
+    if (onStart != null) return 'Tap the mic to start';
     if (!_enabled) {
       return switch (status) {
         SessionStatus.reconnecting => 'Reconnecting…',
@@ -41,6 +46,16 @@ class MicOrb extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final start = onStart;
+    if (start != null) {
+      return _orb(
+        bg: SaafColors.blueButton,
+        fg: SaafColors.screen,
+        icon: Icons.mic,
+        semantics: 'Start the counter',
+        onTap: start,
+      );
+    }
     final (Color bg, Color fg, IconData icon) = !_enabled
         ? (SaafColors.border, SaafColors.textMuted, Icons.mic_none)
         : muted
@@ -68,20 +83,42 @@ class MicOrb extends StatelessWidget {
             ),
           };
 
+    return _orb(
+      bg: bg,
+      fg: fg,
+      icon: icon,
+      semantics: muted ? 'Mic off' : 'Mic on',
+      enabled: _enabled,
+      toggled: _enabled ? !muted : null,
+      outlined: muted && _enabled,
+      onTap: _enabled ? onToggleMute : null,
+    );
+  }
+
+  Widget _orb({
+    required Color bg,
+    required Color fg,
+    required IconData icon,
+    required String semantics,
+    required VoidCallback? onTap,
+    bool enabled = true,
+    bool? toggled,
+    bool outlined = false,
+  }) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       spacing: 8,
       children: [
         Semantics(
           button: true,
-          enabled: _enabled,
-          toggled: _enabled ? !muted : null,
-          label: muted ? 'Mic off' : 'Mic on',
+          enabled: enabled,
+          toggled: toggled,
+          label: semantics,
           child: Material(
             type: MaterialType.transparency,
             child: InkWell(
               customBorder: const CircleBorder(),
-              onTap: _enabled ? onToggleMute : null,
+              onTap: onTap,
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 150),
                 width: 88,
@@ -89,7 +126,7 @@ class MicOrb extends StatelessWidget {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: bg,
-                  border: muted && _enabled
+                  border: outlined
                       ? Border.all(color: SaafColors.frame, width: 1.5)
                       : null,
                 ),

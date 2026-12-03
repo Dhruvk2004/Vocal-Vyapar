@@ -46,6 +46,7 @@ class LiveKitRoomFeed implements RoomFeed {
   @override
   Stream<RoomFeedItem> get items => _items.stream;
 
+  @override
   Future<void> dispose() async {
     await _listener.dispose();
     await _items.close();

@@ -24,6 +24,7 @@ class CounterScreen extends StatefulWidget {
     this.shopName,
     this.headerAction,
     this.onRetry,
+    this.onStart,
   });
 
   final CallController controller;
@@ -39,6 +40,9 @@ class CounterScreen extends StatefulWidget {
 
   /// "Retry" on the error screen: start a fresh sitting. No button when null.
   final VoidCallback? onRetry;
+
+  /// Set while no sitting is running (live mode, R6): the mic orb starts one when tapped.
+  final VoidCallback? onStart;
 
   @override
   State<CounterScreen> createState() => _CounterScreenState();
@@ -172,7 +176,7 @@ class _CounterScreenState extends State<CounterScreen> {
   List<Widget> _call(CallState s) => [
     Padding(
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
-      child: ActivityRow(state: s),
+      child: ActivityRow(state: s, startable: widget.onStart != null),
     ),
     Expanded(
       child: LayoutBuilder(
@@ -225,6 +229,7 @@ class _CounterScreenState extends State<CounterScreen> {
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 18),
       child: Center(
         child: MicOrb(
+          onStart: widget.onStart,
           status: s.liveStatus,
           orb: s.orb,
           muted: widget.micMuted.value,
@@ -295,11 +300,15 @@ class _Header extends StatelessWidget {
 
 /// What the agent is doing now, and the latest reply time (`turn.latency_ms`).
 class ActivityRow extends StatelessWidget {
-  const ActivityRow({super.key, required this.state});
+  const ActivityRow({super.key, required this.state, this.startable = false});
 
   final CallState state;
 
+  /// No sitting is running and the mic orb starts one.
+  final bool startable;
+
   String get activity {
+    if (startable) return 'Tap the mic to start';
     switch (state.liveStatus) {
       case SessionStatus.notJoined:
         return 'Getting the agent ready…';

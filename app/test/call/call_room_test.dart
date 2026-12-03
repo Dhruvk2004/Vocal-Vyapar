@@ -6,69 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:vocal_vyapar/call/call_room.dart';
 import 'package:vocal_vyapar/call/mic_permission.dart';
 
-class FakeLink implements RoomLink {
-  final calls = <String>[];
-  final _events = StreamController<RoomLinkEvent>.broadcast(sync: true);
-
-  /// Set to hold connect() open until the test completes it.
-  Completer<void>? connectGate;
-  Object? connectError;
-  Object? micError;
-  bool disposed = false;
-
-  void emit(RoomLinkEvent e) {
-    if (!_events.isClosed) _events.add(e);
-  }
-
-  @override
-  Stream<RoomLinkEvent> get events => _events.stream;
-
-  @override
-  Future<void> connect(String url, String token) async {
-    calls.add('connect $url');
-    if (connectGate != null) await connectGate!.future;
-    if (connectError != null) throw connectError!;
-  }
-
-  @override
-  Future<void> setMicEnabled(bool enabled) async {
-    calls.add('mic $enabled');
-    if (micError != null) throw micError!;
-  }
-
-  @override
-  Future<void> disconnect() async => calls.add('disconnect');
-
-  @override
-  Future<void> dispose() async {
-    disposed = true;
-    await _events.close();
-  }
-}
-
-class FakeMic implements MicPermission {
-  FakeMic(this.answer);
-
-  MicAccess answer;
-  Object? error;
-  Completer<void>? gate;
-  int asked = 0;
-  int settingsOpened = 0;
-
-  @override
-  Future<MicAccess> request() async {
-    asked++;
-    if (gate != null) await gate!.future;
-    if (error != null) throw error!;
-    return answer;
-  }
-
-  @override
-  Future<bool> openSettings() async {
-    settingsOpened++;
-    return true;
-  }
-}
+import 'room_fakes.dart';
 
 const url = 'wss://vv.livekit.cloud';
 const token = 'jwt';
@@ -116,6 +54,19 @@ void main() {
       expect(room.state, const CallRoomState(phase: RoomPhase.connected));
       expect(room.state.micLive, isTrue);
       expect(room.link, same(links.single));
+    });
+
+    test('beforeConnect gets the link before it connects', () async {
+      build();
+      List<String>? seen;
+      await room.join(
+        url: url,
+        token: token,
+        beforeConnect: (link) => seen = [...(link as FakeLink).calls],
+      );
+
+      expect(seen, isEmpty);
+      expect(links.single.calls.first, 'connect $url');
     });
 
     test('a plain no to the mic stops before any room', () async {

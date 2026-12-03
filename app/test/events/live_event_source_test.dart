@@ -22,6 +22,9 @@ class FakeFeed implements RoomFeed {
 
   void add(RoomFeedItem item) => _items.add(item);
   Future<void> close() => _items.close();
+
+  @override
+  Future<void> dispose() => close();
 }
 
 /// The raw lines of a bundled recording, as the worker would send them.
