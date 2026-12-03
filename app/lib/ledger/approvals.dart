@@ -1,7 +1,7 @@
 // The owner's side of the approval loop (contract 4, owner: Dhruv): load a held sale and approve or
-// reject it. Routes are settled (`GET /approvals/{id}`, `POST /approvals/{id}/decision`); the detail
-// fields are the ones AGENTS.md contract 2 lists for S20, and their JSON names are Khushbu's call,
-// so the HTTP side comes with contract 2. Money stays the decimal strings the server sent (rule 3).
+// reject it, `GET /approvals/{id}` and `POST /approvals/{id}/decision`. The detail's JSON is
+// contract 2's `ApprovalDetail` (backend/app/schemas/reads.py); [HttpApprovals] sends the calls.
+// Money stays the decimal strings the server sent (rule 3).
 import 'package:flutter/foundation.dart';
 
 abstract interface class Approvals {
@@ -18,7 +18,20 @@ abstract interface class Approvals {
 
 enum Decision { approve, reject }
 
-enum ApprovalStatus { pending, approved, rejected, expired }
+enum ApprovalStatus {
+  pending,
+  approved,
+  rejected,
+  expired;
+
+  static ApprovalStatus parse(Object? value) => switch (value) {
+    'pending' => pending,
+    'approved' => approved,
+    'rejected' => rejected,
+    'expired' => expired,
+    _ => throw FormatException('Unknown approval status: $value'),
+  };
+}
 
 /// Why `check_rules` held a helper's sale (contract 4).
 enum HoldReason {
@@ -29,6 +42,13 @@ enum HoldReason {
   const HoldReason(this.label);
 
   final String label;
+
+  static HoldReason parse(Object? value) => switch (value) {
+    'credit_over_limit' => creditOverLimit,
+    'unusual_rate' => unusualRate,
+    'unknown_customer' => unknownCustomer,
+    _ => throw FormatException('Unknown hold reason: $value'),
+  };
 }
 
 @immutable
@@ -66,13 +86,49 @@ class ApprovalDetail {
     this.overBy,
   });
 
+  /// Contract 2's `ApprovalDetail`. Quantities are whole numbers there; shown as text here.
+  factory ApprovalDetail.fromJson(Map<String, Object?> json) {
+    String text(String key) => switch (json[key]) {
+      final String s when s.isNotEmpty => s,
+      _ => throw FormatException('Missing $key'),
+    };
+    String? money(String key) => json[key] as String?;
+    final items = (json['items'] as List<Object?>? ?? const [])
+        .cast<Map<String, Object?>>()
+        .map(
+          (i) => ApprovalItem(
+            name: i['name']! as String,
+            qty: '${i['qty']! as int}',
+            unitPrice: i['unit_price'] as String?,
+            lineTotal: i['line_total'] as String?,
+          ),
+        )
+        .toList(growable: false);
+    return ApprovalDetail(
+      id: text('id'),
+      helper: text('helper'),
+      reason: HoldReason.parse(json['reason']),
+      heldSince: DateTime.parse(text('held_since')),
+      customer: json['customer'] as String?,
+      items: items,
+      status: ApprovalStatus.parse(json['status']),
+      limit: money('limit'),
+      previousDue: money('previous_due'),
+      thisCredit: money('this_credit'),
+      newDue: money('new_due'),
+      overBy: money('over_by'),
+    );
+  }
+
   final String id;
 
-  /// Who asked: the helper's name.
+  /// Who asked: the helper's name ("Helper" until they give one, contract 3).
   final String helper;
   final HoldReason reason;
   final DateTime heldSince;
-  final String customer;
+
+  /// Null for a walk-in sale held for an unusual rate.
+  final String? customer;
   final List<ApprovalItem> items;
   final ApprovalStatus status;
 
@@ -84,7 +140,8 @@ class ApprovalDetail {
   final String? overBy;
 }
 
-/// A decision or load that failed; [code] as in contract 3 (`unreachable`, `not_found`, …).
+/// A decision or load that failed; [code] as the Ledger API sends it (`unreachable`, `not_found`,
+/// `owner_only`, `bad_response`, …).
 class ApprovalException implements Exception {
   const ApprovalException(this.code);
 

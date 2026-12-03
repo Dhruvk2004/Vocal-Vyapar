@@ -22,6 +22,7 @@ import 'call/mic_permission.dart';
 import 'events/livekit_room_feed.dart';
 import 'language/call_language.dart';
 import 'ledger/approvals.dart';
+import 'ledger/http_approvals.dart';
 import 'ledger/ledger_reads.dart';
 import 'ledger/sample_ledger.dart';
 import 'notify/approval_pushes.dart';
@@ -94,8 +95,10 @@ Future<void> main() async {
       register: http == null ? (_) async {} : registerDevice(http),
     );
   }
-  // One sample store for the app, so an answer shows on the homes too.
-  final approvals = SampleApprovals();
+  // One sample store for the sample reads, so an answer shows on the homes too. With a Ledger API
+  // the approval screen uses the real routes; the reads stay samples until they're swapped too.
+  final samples = SampleApprovals();
+  final Approvals approvals = ledger == null ? samples : HttpApprovals(ledger);
   final tokens = ledger == null ? null : HttpCallTokenApi(ledger);
   final account = AccountController(auth: auth, api: api)..start();
   // Any Ledger API call the server refuses as signed out sends the app back to sign-in.
@@ -109,7 +112,7 @@ Future<void> main() async {
           ? null
           : () => liveSitting(tokens, () => languages.language),
       approvals: approvals,
-      readsFor: (me) => SampleLedgerReads(role: me.role, approvals: approvals),
+      readsFor: (me) => SampleLedgerReads(role: me.role, approvals: samples),
       pushes: pushes,
     ),
   );
