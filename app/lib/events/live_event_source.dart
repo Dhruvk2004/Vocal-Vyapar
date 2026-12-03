@@ -49,6 +49,9 @@ class SenderAnnounced extends RoomFeedItem {
 /// The room's data messages and participant joins, so the source can be tested without LiveKit.
 abstract interface class RoomFeed {
   Stream<RoomFeedItem> get items;
+
+  /// Stops listening to the room.
+  Future<void> dispose();
 }
 
 enum DropReason {

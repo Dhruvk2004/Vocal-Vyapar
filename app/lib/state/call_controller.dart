@@ -28,6 +28,9 @@ class CallController extends ChangeNotifier {
     return true;
   }
 
+  /// [LeaveReason.idle] once no `turn` event has come for the leave rule's limit (R6).
+  LeaveReason? checkIdle() => leaveRule.checkIdle(_clock());
+
   /// The app joined a room: the idle count starts.
   void joined() => leaveRule.joined(_clock());
 

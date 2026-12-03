@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../account/account_api.dart';
+import '../../call/live_sitting.dart';
 import '../../events/agent_event_source.dart';
 import '../../events/replay_event_source.dart';
 import '../../state/call_controller.dart';
@@ -14,6 +15,7 @@ import '../../language/call_language.dart';
 import '../account/account_card.dart';
 import '../counter/counter_screen.dart';
 import '../language/language_picker_screen.dart';
+import '../live/live_call_page.dart';
 
 class ReplayPickerScreen extends StatelessWidget {
   const ReplayPickerScreen({
@@ -21,6 +23,7 @@ class ReplayPickerScreen extends StatelessWidget {
     this.me,
     this.onSignOut,
     this.languages,
+    this.newSitting,
   });
 
   /// The signed-in account's shop and role (`GET /me`). Null in tests of replay alone.
@@ -30,13 +33,20 @@ class ReplayPickerScreen extends StatelessWidget {
   /// The agent's starting language, changeable here (not during the call, R7).
   final LanguageController? languages;
 
+  /// Set when the app can reach the token endpoint (contract 3): shows "Start counter".
+  final LiveSitting Function()? newSitting;
+
   @override
   Widget build(BuildContext context) {
     final me = this.me;
     final languages = this.languages;
+    final newSitting = this.newSitting;
     return Scaffold(
       appBar: AppBar(
-        title: Text('Replay a recorded call', style: SaafType.title),
+        title: Text(
+          newSitting == null ? 'Replay a recorded call' : 'Vocal Vyapar',
+          style: SaafType.title,
+        ),
         backgroundColor: SaafColors.screen,
         surfaceTintColor: SaafColors.screen,
         actions: [
@@ -55,6 +65,26 @@ class ReplayPickerScreen extends StatelessWidget {
           if (languages != null) ...[
             LanguageRow(languages: languages),
             const SizedBox(height: 16),
+          ],
+          if (newSitting != null) ...[
+            FilledButton.icon(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => LiveCallPage(
+                    newSitting: newSitting,
+                    shopName: me?.shopName,
+                  ),
+                ),
+              ),
+              icon: const Icon(Icons.mic),
+              label: const Text('Start counter'),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(56),
+              ),
+            ),
+            const SizedBox(height: 24),
+            Text('Replay a recorded call', style: SaafType.row),
+            const SizedBox(height: 8),
           ],
           for (final replay in Replay.values) ...[
             Card(

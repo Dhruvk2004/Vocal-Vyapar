@@ -149,8 +149,13 @@ class CallRoom extends ValueNotifier<CallRoomState> {
 
   /// Asks for the mic, joins the room and turns the mic on. Does nothing while a sitting is
   /// starting or running. Ends in [RoomPhase.connected], or in [RoomPhase.micDenied],
-  /// [RoomPhase.micBlocked] or [RoomPhase.failed].
-  Future<void> join({required String url, required String token}) async {
+  /// [RoomPhase.micBlocked] or [RoomPhase.failed]. [beforeConnect] gets the new link before it
+  /// connects, so the agent's first events can be listened for.
+  Future<void> join({
+    required String url,
+    required String token,
+    void Function(RoomLink link)? beforeConnect,
+  }) async {
     if (_disposed || state.busy || state.inRoom) return;
     final sitting = ++_sitting;
     _set(const CallRoomState(phase: RoomPhase.checkingMic));
@@ -187,6 +192,7 @@ class CallRoom extends ValueNotifier<CallRoomState> {
     _linkEvents = link.events.listen((e) => _onLink(sitting, e));
     var failure = 'connect_failed';
     try {
+      beforeConnect?.call(link);
       await link.connect(url, token);
       if (sitting != _sitting) return;
       failure = 'mic_failed';
