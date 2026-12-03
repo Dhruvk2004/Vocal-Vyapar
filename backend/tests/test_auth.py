@@ -11,7 +11,7 @@ from app.settings import settings
 
 OWNER_UID = seed.read_seed()["owner"]["user_id"]
 APP_ROUTES = [("GET", "/me", None), ("POST", "/shops/join", {"code": "K7M2QX"})]
-MEMBER_ROUTES = [("POST", "/livekit/token", {"language": "hi"}), ("GET", "/entries/today", None)]
+MEMBER_ROUTES = [("POST", "/devices", {"fcm_token": "f"}), ("GET", "/entries/today", None)]
 OWNER_ROUTES = [("GET", "/stock", None), ("GET", "/credit", None), ("POST", "/approvals/a-1/decision", {"decision": "approve"})]
 SALE = {"items": [{"product_id": "p-parleg", "qty": 1}]}
 

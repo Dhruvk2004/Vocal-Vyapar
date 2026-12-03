@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # backend/app/settings.py → the repo root, where contracts/ lives.
@@ -20,6 +21,13 @@ class Settings(BaseSettings):
     worker_sa_email: str | None = None  # the VM's service account, once Niranjan creates it
     worker_audience: str | None = None  # this service's exact Cloud Run URL
     worker_auth_dev: bool = False  # local only: accept X-VV-User without a worker token
+
+    # LiveKit (app/livekit.py). On Cloud Run these come from Secret Manager: livekit-url, livekit-api-key,
+    # livekit-api-secret. Without them POST /livekit/token answers 503 `not_configured`.
+    livekit_url: str | None = None
+    livekit_api_key: SecretStr | None = None
+    livekit_api_secret: SecretStr | None = None
+    livekit_agent_name: str = "vocal-vyapar-agent"  # R2: the name the worker registers with
 
 
 settings = Settings()
