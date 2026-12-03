@@ -1,6 +1,8 @@
 // Counter app entry point (owner: Dhruv). Screens are built only for states that contract-1 events
 // or the Ledger API drive. The account comes first: sign in, join a shop (D24), pick the agent's
 // starting language once (S31), then the app.
+import 'dart:async';
+
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
@@ -96,6 +98,8 @@ Future<void> main() async {
   final approvals = SampleApprovals();
   final tokens = ledger == null ? null : HttpCallTokenApi(ledger);
   final account = AccountController(auth: auth, api: api)..start();
+  // Any Ledger API call the server refuses as signed out sends the app back to sign-in.
+  ledger?.onSignedOut = () => unawaited(account.signedOutByServer());
   runApp(
     VocalVyaparApp(
       account: account,

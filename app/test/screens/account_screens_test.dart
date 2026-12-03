@@ -4,8 +4,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:vocal_vyapar/account/account_api.dart';
 import 'package:vocal_vyapar/account/account_controller.dart';
 import 'package:vocal_vyapar/account/fake_account.dart';
+import 'package:vocal_vyapar/api/ledger_http.dart';
 import 'package:vocal_vyapar/language/call_language.dart';
 import 'package:vocal_vyapar/main.dart';
 
@@ -303,6 +307,62 @@ void main() {
       await signIn(tester, DemoAccounts.ownerEmail, DemoAccounts.password);
       expect(find.text('Please sign in again.'), findsOneWidget);
       expect(account.status, AccountStatus.signedOut);
+    });
+  });
+
+  group('signed out by the server (P4)', () {
+    testWidgets(
+      'a refused Ledger API call closes every page and asks to sign in',
+      (tester) async {
+        final app = await pumpApp(tester);
+        await signIn(tester, DemoAccounts.ownerEmail, DemoAccounts.password);
+        expect(find.text('Sign in to your shop'), findsNothing);
+
+        // Wired the way main.dart wires it.
+        final ledger = LedgerHttp(
+          baseUrl: Uri.parse('https://ledger.example.run.app'),
+          idToken: app.auth.idToken,
+          client: MockClient((_) async => http.Response('', 401)),
+        )..onSignedOut = () => app.account.signedOutByServer();
+
+        // A page that won't let go on its own, like the counter with a sale open.
+        tester
+            .state<NavigatorState>(find.byType(Navigator))
+            .push(
+              MaterialPageRoute<void>(
+                builder: (_) => const PopScope(
+                  canPop: false,
+                  child: Scaffold(body: Text('counter with a sale open')),
+                ),
+              ),
+            );
+        await tester.pumpAndSettle();
+        expect(find.text('counter with a sale open'), findsOneWidget);
+
+        await expectLater(
+          ledger.post('/livekit/token', {'language': 'hi'}),
+          throwsA(isA<AccountApiException>()),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('counter with a sale open'), findsNothing);
+        expect(find.text('Sign in to your shop'), findsOneWidget);
+        expect(find.text(AccountController.signedOutNotice), findsOneWidget);
+        expect(app.auth.currentUser, isNull);
+
+        // Signing in again lands on the home, not on the old page.
+        await signIn(tester, DemoAccounts.ownerEmail, DemoAccounts.password);
+        expect(find.text('counter with a sale open'), findsNothing);
+        expect(app.account.status, AccountStatus.ready);
+      },
+    );
+
+    testWidgets('signing out from the menu leaves no note', (tester) async {
+      final app = await pumpApp(tester);
+      await signIn(tester, DemoAccounts.ownerEmail, DemoAccounts.password);
+      await app.account.signOut();
+      await tester.pumpAndSettle();
+      expect(find.text('Sign in to your shop'), findsOneWidget);
+      expect(find.text(AccountController.signedOutNotice), findsNothing);
     });
   });
 
