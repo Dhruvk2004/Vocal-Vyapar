@@ -45,6 +45,9 @@ ROUTES = {
     *{("POST", f"/tools/{name}") for name in TOOL_NAMES},
 }
 
+# Routes whose logic has landed; their behaviour is tested in their own files (test_account.py).
+BUILT = {("GET", "/me"), ("PUT", "/me"), ("POST", "/shops/join")}
+
 # Every field that carries money, by name. A new money field must be added here.
 MONEY_FIELDS = {
     "due", "credit_limit", "unit_price", "line_total", "total", "due_after", "over_by",
@@ -53,10 +56,10 @@ MONEY_FIELDS = {
 }
 
 
-def _operations():
+def _operations(skip=frozenset()):
     for path, item in SPEC["paths"].items():
         for method, op in item.items():
-            if (method.upper(), path) in ROUTES:
+            if (method.upper(), path) in ROUTES - skip:
                 yield method.upper(), path, op
 
 
@@ -84,8 +87,8 @@ def test_every_route_is_in_the_spec():
     assert len(TOOL_NAMES) == 10 and "add_customer" in TOOL_NAMES
 
 
-@pytest.mark.parametrize("method,path,op", list(_operations()), ids=lambda v: v if isinstance(v, str) else "")
-def test_every_route_answers_not_built_with_its_example(method, path, op):
+@pytest.mark.parametrize("method,path,op", list(_operations(BUILT)), ids=lambda v: v if isinstance(v, str) else "")
+def test_every_unbuilt_route_answers_not_built_with_its_example(method, path, op):
     url = path.replace("{entry_id}", "t-1").replace("{customer_id}", "c-meena").replace("{approval_id}", "a-1")
     response = client.request(method, url, json=_example_body(op), headers=WORKER)
     assert response.status_code == 501, response.text
