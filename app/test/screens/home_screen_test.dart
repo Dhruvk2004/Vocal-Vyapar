@@ -12,6 +12,7 @@ import 'package:vocal_vyapar/language/call_language.dart';
 import 'package:vocal_vyapar/ledger/ledger_reads.dart';
 import 'package:vocal_vyapar/ledger/sample_ledger.dart';
 import 'package:vocal_vyapar/screens/counter/counter_screen.dart';
+import 'package:vocal_vyapar/screens/entries/today_entries_page.dart';
 import 'package:vocal_vyapar/screens/home/home_parts.dart';
 import 'package:vocal_vyapar/screens/home/home_screen.dart';
 import 'package:vocal_vyapar/screens/language/language_picker_screen.dart';
@@ -173,31 +174,58 @@ void main() {
         await tester.scrollUntilVisible(find.textContaining('Khan bhai'), 200);
         expect(find.text('Waiting for owner'), findsOneWidget);
         expect(find.text('Ramu'), findsWidgets);
-        await tester.scrollUntilVisible(
-          find.textContaining('Lakshmi garu'),
-          200,
-        );
+        await tester.scrollUntilVisible(find.textContaining('Meena didi'), 200);
         expect(find.text('Sharma ji'), findsWidgets);
       },
     );
 
-    testWidgets('every status reads plainly', (tester) async {
+    testWidgets('the home shows the latest four; See all has every one', (
+      tester,
+    ) async {
       await pump(tester, owner, size: const Size(390, 2400));
+      expect(find.byType(EntryRow), findsNWidgets(homeEntries));
       expect(find.text('Rejected'), findsOneWidget);
-      expect(find.text('Undone'), findsOneWidget);
       expect(find.text('Waiting for owner'), findsOneWidget);
+      expect(find.text('Undone'), findsOneWidget);
+      expect(find.textContaining('Lakshmi garu'), findsNothing);
+
+      await tester.tap(find.text('See all'));
+      await tester.pumpAndSettle();
+      expect(find.byType(TodayEntriesPage), findsOneWidget);
+      expect(find.byType(FullEntryRow), findsNWidgets(7));
       expect(
-        find.text('Cash sale · ₹114 cash'),
+        find.text('4 saved · 1 waiting · 1 rejected · 1 undone'),
         findsOneWidget,
-        reason: 'no customer named',
       );
-      expect(find.text('Meena didi · ₹90 credit'), findsOneWidget);
-      expect(find.text('10:05'), findsOneWidget);
+      expect(find.text('Cash sale'), findsOneWidget, reason: 'no customer');
+      expect(find.text('₹114 cash'), findsOneWidget);
+      expect(find.text('Water bottle × 2, Parle-G × 5'), findsOneWidget);
+      expect(find.text('Lakshmi garu'), findsOneWidget);
+      expect(find.text('Saved'), findsNWidgets(4));
       expect(
         find.text('am'),
         findsNWidgets(7),
         reason: 'small, under each time',
       );
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.byType(HomeScreen), findsOneWidget);
+    });
+
+    testWidgets('pulling down on See all reloads the home’s list too', (
+      tester,
+    ) async {
+      final reads = await pump(tester, owner);
+      await tester.tap(find.text('See all'));
+      await tester.pumpAndSettle();
+      await tester.fling(
+        find.byType(FullEntryRow).first,
+        const Offset(0, 400),
+        1000,
+      );
+      await tester.pumpAndSettle();
+      expect(reads.entryCalls, 2);
     });
 
     testWidgets('Credit and Stock tabs, and back to Today', (tester) async {
@@ -331,6 +359,16 @@ void main() {
         findsNothing,
         reason: 'the owner’s entry',
       );
+    });
+
+    testWidgets('See all: only their own, no names', (tester) async {
+      await pump(tester, helper, size: const Size(390, 1400));
+      await tester.tap(find.text('See all'));
+      await tester.pumpAndSettle();
+      expect(find.text('My entries today'), findsOneWidget);
+      expect(find.byType(FullEntryRow), findsNWidgets(4));
+      expect(find.text('Ramu'), findsNothing);
+      expect(find.text('Lakshmi garu'), findsNothing);
     });
 
     testWidgets('the Speak mic opens the counter', (tester) async {
