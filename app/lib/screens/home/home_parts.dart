@@ -606,3 +606,80 @@ class SayHint extends StatelessWidget {
     );
   }
 }
+
+/// S04: a helper's sale waiting for the owner, first on the Today tab. "View" opens S20.
+class ApprovalBanner extends StatelessWidget {
+  const ApprovalBanner({super.key, required this.entry, required this.onView});
+
+  final LedgerEntry entry;
+  final VoidCallback onView;
+
+  @override
+  Widget build(BuildContext context) {
+    final e = entry;
+    final sale =
+        '${e.customer ?? 'Cash sale'} · ${formatRupees(e.amount)} ${e.payment.label.toLowerCase()}';
+    return Semantics(
+      container: true,
+      label: '${e.enteredBy} is asking: $sale',
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+        decoration: BoxDecoration(
+          color: SaafColors.amberTint,
+          borderRadius: BorderRadius.circular(SaafShape.panelRadius),
+          border: Border.all(color: SaafColors.amber),
+        ),
+        child: Row(
+          spacing: 12,
+          children: [
+            const CircleAvatar(
+              radius: 18,
+              backgroundColor: SaafColors.amber,
+              child: Icon(
+                Icons.hourglass_empty,
+                size: 20,
+                color: SaafColors.textStrong,
+              ),
+            ),
+            Expanded(
+              child: ExcludeSemantics(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${e.enteredBy} is asking',
+                      style: SaafType.body.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: SaafColors.textStrong,
+                      ),
+                    ),
+                    Text(
+                      sale,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: SaafType.meta.copyWith(
+                        fontWeight: FontWeight.w500,
+                        color: SaafColors.amberText,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            FilledButton(
+              onPressed: onView,
+              style: FilledButton.styleFrom(
+                backgroundColor: SaafColors.textStrong,
+                minimumSize: const Size(72, 44),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(SaafShape.rowRadius),
+                ),
+              ),
+              child: const Text('View'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

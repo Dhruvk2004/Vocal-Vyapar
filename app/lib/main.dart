@@ -19,8 +19,10 @@ import 'call/livekit_room_link.dart';
 import 'call/mic_permission.dart';
 import 'events/livekit_room_feed.dart';
 import 'language/call_language.dart';
+import 'ledger/approvals.dart';
 import 'ledger/ledger_reads.dart';
 import 'ledger/sample_ledger.dart';
+import 'notify/approval_pushes.dart';
 import 'screens/account/account_gate.dart';
 import 'screens/home/home_screen.dart';
 import 'screens/language/language_picker_screen.dart';
@@ -51,6 +53,7 @@ Future<void> main() async {
   final AccountApi api;
   // Firebase ID token on every call; the demo token in demo mode (accepted by the dev token maker).
   LedgerHttp? ledger;
+  ApprovalPushes? pushes;
   if (useFirebaseAuth) {
     // Reads android/app/google-services.json (gitignored) through the google-services plugin.
     await Firebase.initializeApp();
@@ -82,6 +85,15 @@ Future<void> main() async {
       );
     }
   }
+  if (useFirebaseAuth) {
+    final http = ledger;
+    pushes = FcmApprovalPushes.firebase(
+      // No Ledger API yet: nothing to register with, but taps still open the approval.
+      register: http == null ? (_) async {} : registerDevice(http),
+    );
+  }
+  // One sample store for the app, so an answer shows on the homes too.
+  final approvals = SampleApprovals();
   final tokens = ledger == null ? null : HttpCallTokenApi(ledger);
   final account = AccountController(auth: auth, api: api)..start();
   runApp(
@@ -92,6 +104,9 @@ Future<void> main() async {
       newSitting: tokens == null
           ? null
           : () => liveSitting(tokens, () => languages.language),
+      approvals: approvals,
+      readsFor: (me) => SampleLedgerReads(role: me.role, approvals: approvals),
+      pushes: pushes,
     ),
   );
 }
@@ -122,6 +137,8 @@ class VocalVyaparApp extends StatelessWidget {
     this.demoHint,
     this.newSitting,
     this.readsFor = sampleReads,
+    this.approvals,
+    this.pushes,
   });
 
   final AccountController account;
@@ -135,6 +152,12 @@ class VocalVyaparApp extends StatelessWidget {
 
   /// The homes' data. Sample data until contract 2's read endpoints exist.
   final LedgerReads Function(Me me) readsFor;
+
+  /// The owner's approvals (S20). A sample until the Ledger API's routes exist.
+  final Approvals? approvals;
+
+  /// Approval pushes, in the Firebase build.
+  final ApprovalPushes? pushes;
 
   @override
   Widget build(BuildContext context) {
@@ -154,6 +177,8 @@ class VocalVyaparApp extends StatelessWidget {
             languages: languages,
             onSignOut: account.signOut,
             newSitting: newSitting,
+            approvals: approvals,
+            pushes: pushes,
           ),
         ),
       ),

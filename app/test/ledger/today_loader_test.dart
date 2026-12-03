@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vocal_vyapar/account/account_api.dart';
+import 'package:vocal_vyapar/ledger/approvals.dart';
 import 'package:vocal_vyapar/ledger/ledger_reads.dart';
 import 'package:vocal_vyapar/ledger/sample_ledger.dart';
 import 'package:vocal_vyapar/ledger/today_loader.dart';
@@ -90,6 +91,77 @@ void main() {
       expect(
         entries.every((e) => RegExp(r'^\d+\.\d\d$').hasMatch(e.amount)),
         isTrue,
+      );
+    });
+  });
+
+  group('sample approvals', () {
+    Future<LedgerEntry> khanBhai(SampleLedgerReads reads) async =>
+        (await reads.todayEntries()).singleWhere(
+          (e) => e.customer == 'Khan bhai',
+        );
+
+    test('the held sale carries its approval until it is answered', () async {
+      final approvals = SampleApprovals(now: () => today);
+      final reads = SampleLedgerReads(
+        role: ShopRole.owner,
+        now: () => today,
+        approvals: approvals,
+      );
+      var e = await khanBhai(reads);
+      expect(e.status, EntryStatus.pending);
+      expect(e.approvalId, SampleApprovals.khanBhai);
+
+      expect(
+        await approvals.decide(SampleApprovals.khanBhai, Decision.approve),
+        ApprovalStatus.approved,
+      );
+      e = await khanBhai(reads);
+      expect(e.status, EntryStatus.saved);
+      expect(e.approvalId, isNull);
+      expect(e.amount, '100.00');
+
+      expect(
+        await approvals.decide(SampleApprovals.khanBhai, Decision.reject),
+        ApprovalStatus.approved,
+        reason: 'the first answer stands',
+      );
+    });
+
+    test('a rejected sale shows as rejected', () async {
+      final approvals = SampleApprovals(now: () => today);
+      await approvals.decide(SampleApprovals.khanBhai, Decision.reject);
+      final e = await khanBhai(
+        SampleLedgerReads(
+          role: ShopRole.helper,
+          now: () => today,
+          approvals: approvals,
+        ),
+      );
+      expect(e.status, EntryStatus.rejected);
+    });
+
+    test('unknown ids are not found', () async {
+      final approvals = SampleApprovals();
+      await expectLater(
+        approvals.fetch('apr-x'),
+        throwsA(isA<ApprovalException>()),
+      );
+      await expectLater(
+        approvals.decide('apr-x', Decision.approve),
+        throwsA(isA<ApprovalException>()),
+      );
+    });
+
+    test('the detail adds up as sent, held 38 s ago', () async {
+      final d = await SampleApprovals(
+        now: () => today,
+      ).fetch(SampleApprovals.khanBhai);
+      expect(today.difference(d.heldSince), const Duration(seconds: 38));
+      expect(d.status, ApprovalStatus.pending);
+      expect(
+        [d.limit, d.previousDue, d.thisCredit, d.newDue, d.overBy],
+        ['250.00', '210.00', '100.00', '310.00', '60.00'],
       );
     });
   });

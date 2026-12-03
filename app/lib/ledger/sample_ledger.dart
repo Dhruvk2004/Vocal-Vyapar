@@ -4,6 +4,7 @@
 import 'dart:async';
 
 import '../account/account_api.dart';
+import 'approvals.dart';
 import 'ledger_reads.dart';
 
 class SampleLedgerReads implements LedgerReads {
@@ -11,9 +12,13 @@ class SampleLedgerReads implements LedgerReads {
     required this.role,
     this._now = DateTime.now,
     this.latency = Duration.zero,
+    this.approvals,
   });
 
   final ShopRole role;
+
+  /// The sample approvals: a held entry shows the owner's answer once given.
+  final SampleApprovals? approvals;
   final DateTime Function() _now;
   final Duration latency;
 
@@ -26,7 +31,7 @@ class SampleLedgerReads implements LedgerReads {
   @override
   Future<List<LedgerEntry>> todayEntries() async {
     await _wait();
-    final all = entries(_now());
+    final all = [for (final e in entries(_now())) _answered(e)];
     return role == ShopRole.owner
         ? all
         : all.where((e) => e.enteredBy == helper).toList();
@@ -45,6 +50,28 @@ class SampleLedgerReads implements LedgerReads {
       cashInDrawer: '514.00',
       creditGiven: '110.00',
       creditRepaid: '100.00',
+    );
+  }
+
+  LedgerEntry _answered(LedgerEntry e) {
+    final id = e.approvalId;
+    final approvals = this.approvals;
+    if (id == null || approvals == null) return e;
+    final status = switch (approvals.statusOf(id)) {
+      ApprovalStatus.pending => EntryStatus.pending,
+      ApprovalStatus.approved => EntryStatus.saved,
+      ApprovalStatus.rejected || ApprovalStatus.expired => EntryStatus.rejected,
+    };
+    return LedgerEntry(
+      id: e.id,
+      time: e.time,
+      customer: e.customer,
+      items: e.items,
+      amount: e.amount,
+      payment: e.payment,
+      enteredBy: e.enteredBy,
+      status: status,
+      approvalId: status == EntryStatus.pending ? id : null,
     );
   }
 
@@ -74,7 +101,7 @@ class SampleLedgerReads implements LedgerReads {
       CreditCustomer(
         name: 'Khan bhai',
         due: '210.00',
-        limit: '800.00',
+        limit: '250.00',
         receivedToday: '100.00',
       ),
       CreditCustomer(name: 'Ravi anna', due: '80.00', limit: '300.00'),
@@ -168,6 +195,7 @@ class SampleLedgerReads implements LedgerReads {
         payment: PaymentKind.credit,
         enteredBy: helper,
         status: EntryStatus.pending,
+        approvalId: SampleApprovals.khanBhai,
       ),
       LedgerEntry(
         id: 'txn-0075',
