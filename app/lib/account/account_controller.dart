@@ -1,6 +1,7 @@
 // Where the account stands, and the screen that goes with it (owner: Dhruv):
-// signed out → sign-in; signed in with no shop → shop code; member → the app, with the shop name
-// and role from `GET /me` (D24, contract 3). Every message the account screens show is here.
+// signed out → sign-in; signed in with no shop → shop code; member with no name yet → "Your name",
+// once; member → the app, with the shop name and role from `GET /me` (D24, contract 3). Every
+// message the account screens show is here.
 import 'package:flutter/foundation.dart';
 
 import 'account_api.dart';
@@ -16,6 +17,10 @@ enum AccountStatus {
 
   /// Signed in but in no shop yet: a helper enters the owner's code (S02).
   needsShopCode,
+
+  /// In a shop, but the server has no name for this person yet: asked once, then saved with
+  /// `PUT /me`. Email accounts carry no name; a Google sign-in normally skips this.
+  needsName,
 
   /// In a shop; [AccountController.me] says which and in what role.
   ready,
@@ -38,7 +43,8 @@ class AccountController extends ChangeNotifier {
 
   Me? _me;
 
-  /// Who this account is in which shop, from the server. Set only when [status] is ready.
+  /// Who this account is in which shop, from the server. Set when [status] is ready or
+  /// needsName.
   Me? get me => _me;
 
   /// Why the account is [AccountStatus.failed] or [AccountStatus.refused], or why it was signed
@@ -50,6 +56,9 @@ class AccountController extends ChangeNotifier {
 
   static const unreachableMessage =
       'Couldn’t reach the shop server. Check the internet and try again.';
+
+  static const nameRuleMessage =
+      'Enter your name, up to ${PersonName.maxLength} characters.';
 
   void _set(AccountStatus status, {Me? me, String? notice}) {
     _status = status;
@@ -131,6 +140,29 @@ class AccountController extends ChangeNotifier {
     return null;
   }
 
+  /// Saves this person's name (`PUT /me`). Returns the message for the name field, or null once
+  /// saved and in the shop.
+  Future<String?> saveName(String typed) async {
+    final name = PersonName.normalize(typed);
+    if (!PersonName.isValid(name)) return nameRuleMessage;
+    final Me me;
+    try {
+      me = await api.setName(name);
+    } on AccountApiException catch (e) {
+      switch (e.code) {
+        case 'not_member':
+          _set(AccountStatus.needsShopCode);
+          return null;
+        case 'unauthenticated':
+          await signedOutByServer();
+          return null;
+      }
+      return e.status == 422 ? nameRuleMessage : unreachableMessage;
+    }
+    _enter(me);
+    return null;
+  }
+
   Future<void> retry() => _loadShop();
 
   Future<void> signOut() async {
@@ -141,7 +173,7 @@ class AccountController extends ChangeNotifier {
   Future<void> _loadShop() async {
     _set(AccountStatus.loadingShop);
     try {
-      _set(AccountStatus.ready, me: await api.me());
+      _enter(await api.me());
     } on AccountApiException catch (e) {
       switch (e.code) {
         case 'not_member':
@@ -153,6 +185,12 @@ class AccountController extends ChangeNotifier {
       }
     }
   }
+
+  /// Into the shop, by way of "Your name" while the server has none for this person.
+  void _enter(Me me) => _set(
+    me.name == null ? AccountStatus.needsName : AccountStatus.ready,
+    me: me,
+  );
 
   /// The server says this sign-in is no good (401 from any Ledger API call): back to sign-in with a
   /// note. Safe to call more than once: one refused call can report it twice.
