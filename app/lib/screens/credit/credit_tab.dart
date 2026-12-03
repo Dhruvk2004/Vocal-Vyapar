@@ -85,7 +85,12 @@ class CreditTab extends StatelessWidget {
         Expanded(child: list),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-          child: _PaymentHint(onSpeak: onSpeak),
+          child: SayHint(
+            lead: 'Got a payment? Say:',
+            example: '“Lakshmi garu ne 100 diye”',
+            label: 'Speak, record a payment',
+            onSpeak: onSpeak,
+          ),
         ),
       ],
     );
@@ -141,7 +146,7 @@ class CreditTotal extends StatelessWidget {
                 style: SaafType.body,
               ),
               if (over > 0)
-                _Pill(
+                Pill(
                   text: '$over over limit',
                   icon: Icons.warning_amber_rounded,
                   fg: SaafColors.amberText,
@@ -232,7 +237,7 @@ class CreditRow extends StatelessWidget {
                       ),
                     ),
                     if (over != null)
-                      _Pill(
+                      Pill(
                         text: '${formatRupees(over)} over',
                         icon: Icons.warning_amber_rounded,
                         fg: SaafColors.amberText,
@@ -240,7 +245,7 @@ class CreditRow extends StatelessWidget {
                         iconColor: SaafColors.amber,
                       ),
                     if (paid != null)
-                      _Pill(
+                      Pill(
                         text: '${formatRupees(paid)} received today',
                         icon: Icons.check,
                         fg: SaafColors.greenText,
@@ -326,113 +331,6 @@ class LimitBar extends StatelessWidget {
             );
           },
         ),
-      ),
-    );
-  }
-}
-
-class _Pill extends StatelessWidget {
-  const _Pill({
-    required this.text,
-    required this.icon,
-    required this.fg,
-    required this.bg,
-    required this.iconColor,
-  });
-
-  final String text;
-  final IconData icon;
-  final Color fg;
-  final Color bg;
-  final Color iconColor;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(SaafShape.chipRadius),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        spacing: 5,
-        children: [
-          Icon(icon, size: 16, color: iconColor),
-          Flexible(
-            child: Text(
-              text,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: SaafType.meta.copyWith(
-                color: fg,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// S26: "Got a payment? Say: “Lakshmi garu ne 100 diye”" with the mic.
-class _PaymentHint extends StatelessWidget {
-  const _PaymentHint({required this.onSpeak});
-
-  final VoidCallback onSpeak;
-
-  static const example = '“Lakshmi garu ne 100 diye”';
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
-      decoration: BoxDecoration(
-        color: SaafColors.screen,
-        borderRadius: BorderRadius.circular(SaafShape.cardRadius),
-        border: Border.all(color: SaafColors.border),
-      ),
-      child: Row(
-        spacing: 12,
-        children: [
-          Expanded(
-            child: Text.rich(
-              TextSpan(
-                text: 'Got a payment? Say: ',
-                children: [
-                  TextSpan(
-                    text: example,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      color: SaafColors.blueText,
-                    ),
-                  ),
-                ],
-              ),
-              style: SaafType.body.copyWith(fontSize: 15),
-            ),
-          ),
-          Semantics(
-            container: true,
-            button: true,
-            label: 'Speak, record a payment',
-            excludeSemantics: true,
-            child: Material(
-              color: SaafColors.blueButton,
-              shape: const CircleBorder(),
-              child: InkWell(
-                customBorder: const CircleBorder(),
-                onTap: onSpeak,
-                child: const SizedBox(
-                  width: 48,
-                  height: 48,
-                  child: Icon(Icons.mic_none, color: SaafColors.screen),
-                ),
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }
