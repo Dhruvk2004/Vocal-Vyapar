@@ -273,9 +273,13 @@ class EntryRow extends StatelessWidget {
     required this.entry,
     this.showEnteredBy = true,
     this.first = false,
+    this.onTap,
   });
 
   final LedgerEntry entry;
+
+  /// Opens the entry's bill; null when it has none.
+  final VoidCallback? onTap;
 
   /// The owner sees who spoke each entry; a helper's list is only their own.
   final bool showEnteredBy;
@@ -285,6 +289,12 @@ class EntryRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final row = _row(context);
+    // A saved sale opens its bill (S23).
+    return onTap == null ? row : InkWell(onTap: onTap, child: row);
+  }
+
+  Widget _row(BuildContext context) {
     final e = entry;
     final undone = e.status == EntryStatus.undone;
     final (time, period) = clockParts(e.time);
