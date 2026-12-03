@@ -125,6 +125,7 @@ class FakeAccountApi implements AccountApi {
     Map<String, ({String shopId, ShopRole role})> members = const {},
     this.maxWrongCodes = 5,
     this.latency = Duration.zero,
+    this.callerUid,
   }) : _members = {...members};
 
   /// The demo shop with its owner and one helper.
@@ -149,6 +150,25 @@ class FakeAccountApi implements AccountApi {
     latency: latency,
   );
 
+  /// Stand-in for the Ledger API while real Firebase sign-in runs ahead of it (P2, until contract 3
+  /// is deployed): the demo shop, owned by [ownerUid] if given (R21: the owner is linked by uid);
+  /// every other account joins as a helper with the shop code.
+  factory FakeAccountApi.standIn({
+    required Future<String?> Function() idToken,
+    required String? Function() callerUid,
+    String? ownerUid,
+  }) => FakeAccountApi(
+    idToken: idToken,
+    callerUid: callerUid,
+    shops: {
+      'shop-demo': (name: DemoAccounts.shopName, code: DemoAccounts.shopCode),
+    },
+    members: {
+      if (ownerUid != null && ownerUid.isNotEmpty)
+        ownerUid: (shopId: 'shop-demo', role: ShopRole.owner),
+    },
+  );
+
   /// Where the bearer token comes from, as the real client reads it before each call.
   final Future<String?> Function() idToken;
   final Map<String, ({String name, String code})> shops;
@@ -158,6 +178,10 @@ class FakeAccountApi implements AccountApi {
   final int maxWrongCodes;
   final Duration latency;
   final _wrongCodes = <String, int>{};
+
+  /// With a real ID token the fake can't read the uid out of it (only the server can check it), so
+  /// [standIn] passes the signed-in uid here. Null: the uid is read from the fake token.
+  final String? Function()? callerUid;
 
   /// Set to make the next call get no answer (offline).
   bool failNext = false;
@@ -170,6 +194,14 @@ class FakeAccountApi implements AccountApi {
       throw const AccountApiException.unreachable();
     }
     final token = await idToken();
+    final uidOf = callerUid;
+    if (uidOf != null) {
+      final uid = uidOf();
+      if (token == null || uid == null) {
+        throw const AccountApiException(401, 'unauthenticated');
+      }
+      return uid;
+    }
     const prefix = 'fake-id-token:';
     if (token == null || !token.startsWith(prefix)) {
       throw const AccountApiException(401, 'unauthenticated');
