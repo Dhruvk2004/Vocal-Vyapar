@@ -98,8 +98,7 @@ class _SignInScreenState extends State<SignInScreen> {
     final notice = widget.account.notice;
     return AccountPage(
       children: [
-        BrandHeader(
-          title: 'Vocal Vyapar',
+        BrandHeader.app(
           subtitle: _signUp ? 'Create your account' : 'Sign in to your shop',
         ),
         const SizedBox(height: 28),
