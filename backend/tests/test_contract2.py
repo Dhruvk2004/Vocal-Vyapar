@@ -13,6 +13,7 @@ MONEY_PATTERNS = {r"^-?\d+\.\d{2}$", r"^\d+\.\d{2}$"}
 
 ROUTES = {
     ("GET", "/me"),
+    ("PUT", "/me"),
     ("POST", "/shops/join"),
     ("POST", "/livekit/token"),
     ("POST", "/devices"),
@@ -133,6 +134,17 @@ def test_commit_answers_saved_or_pending_by_status():
     schema = SPEC["paths"]["/tools/commit"]["post"]["responses"]["200"]["content"]["application/json"]["schema"]
     assert schema["discriminator"]["propertyName"] == "status"
     assert set(schema["discriminator"]["mapping"]) == {"saved", "pending"}
+
+
+def test_me_carries_the_persons_name():
+    me = SCHEMAS["Me"]
+    assert "name" in me["required"]
+    assert {"type": "null"} in me["properties"]["name"]["anyOf"]
+
+
+@pytest.mark.parametrize("name", ["", "   ", "x" * 41])
+def test_a_blank_or_overlong_name_is_refused(name):
+    assert client.put("/me", json={"name": name}).status_code == 422
 
 
 def test_an_approved_approval_carries_what_the_saved_event_needs():

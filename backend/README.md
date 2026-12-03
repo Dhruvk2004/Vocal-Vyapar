@@ -24,6 +24,8 @@ Every route answers 501 `{"detail": "not_built"}` until its PR lands; the fields
 - **Approvals:** `commit` answers `saved` or `pending` (by `status`). After `pending` the worker only polls
   `GET /approvals/{id}`; once approved, its `saved` field holds what contract 1's `saved` event needs.
 - **Today** means the India day (Asia/Kolkata).
+- **Names** come from the person, never the seed: `GET /me` has `name` (null until given); the app asks once and
+  sends `PUT /me {name}`. A Google sign-in fills it from the Google account.
 
 ## Test
 ```bash

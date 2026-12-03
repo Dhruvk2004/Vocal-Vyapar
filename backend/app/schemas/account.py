@@ -3,17 +3,34 @@
 """
 from typing import Annotated
 
-from pydantic import ConfigDict, Field
+from pydantic import ConfigDict, Field, StringConstraints
 
 from app.schemas.common import Language, Role, Strict
 
 
+PersonName = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=40),
+    Field(description="The person's own name, as they typed it. Spaces at either end are dropped."),
+]
+
+
 class Me(Strict):
     user_id: str
+    name: str | None = Field(
+        description="Null until the person gives it: the app then asks once (PUT /me). "
+        "A Google sign-in fills it from the Google account on the first call.",
+    )
     role: Role
     shop_id: str
     shop_name: str
     shop_code: str | None = Field(default=None, description="Owners only: the code helpers type to join.")
+
+
+class NameIn(Strict):
+    model_config = ConfigDict(json_schema_extra={"examples": [{"name": "Ramu"}]})
+
+    name: PersonName
 
 
 class JoinIn(Strict):
