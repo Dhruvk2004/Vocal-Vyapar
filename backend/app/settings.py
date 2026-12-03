@@ -1,4 +1,9 @@
+from pathlib import Path
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# backend/app/settings.py → the repo root, where contracts/ lives.
+_REPO = Path(__file__).resolve().parents[2]
 
 
 class Settings(BaseSettings):
@@ -8,6 +13,7 @@ class Settings(BaseSettings):
 
     database_url: str = "postgresql+psycopg://localhost/vocal_vyapar"
     demo_shop_id: str = "shop-demo"
+    seed_path: str = str(_REPO / "contracts/seed/demo_shop.json")
 
 
 settings = Settings()
