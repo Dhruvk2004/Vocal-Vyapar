@@ -183,6 +183,68 @@ void main() {
     });
   });
 
+  group('askForMic (before the token is fetched)', () {
+    test('granted: true, the room back to idle, no room yet', () async {
+      build();
+      expect(await room.askForMic(), isTrue);
+
+      expect(mic.asked, 1);
+      expect(phases, [RoomPhase.checkingMic, RoomPhase.idle]);
+      expect(links, isEmpty);
+    });
+
+    for (final (answer, phase) in [
+      (MicAccess.denied, RoomPhase.micDenied),
+      (MicAccess.blocked, RoomPhase.micBlocked),
+    ]) {
+      test('$answer: false, and the room says so', () async {
+        mic.answer = answer;
+        build();
+        expect(await room.askForMic(), isFalse);
+        expect(room.state.phase, phase);
+      });
+    }
+
+    test('the prompt throwing: false, mic_check_failed', () async {
+      mic.error = Exception('no activity');
+      build();
+      expect(await room.askForMic(), isFalse);
+      expect(
+        room.state,
+        const CallRoomState(phase: RoomPhase.failed, error: 'mic_check_failed'),
+      );
+    });
+
+    test('leaving while the prompt is up: false, idle', () async {
+      mic.gate = Completer<void>();
+      build();
+      final asking = room.askForMic();
+      await room.leave();
+      mic.gate!.complete();
+
+      expect(await asking, isFalse);
+      expect(room.state.phase, RoomPhase.idle);
+    });
+
+    test('then join with askMic false does not ask again', () async {
+      build();
+      await room.askForMic();
+      await room.join(url: url, token: token, askMic: false);
+
+      expect(mic.asked, 1);
+      expect(room.state.phase, RoomPhase.connected);
+      expect(phases.skip(2), [RoomPhase.connecting, RoomPhase.connected]);
+    });
+
+    test('does nothing while in a room', () async {
+      build();
+      await room.join(url: url, token: token);
+      expect(await room.askForMic(), isFalse);
+      expect(mic.asked, 1);
+      expect(room.state.phase, RoomPhase.connected);
+    });
+  });
+
   group('local mute (R7)', () {
     test('mutes and unmutes the mic only, staying in the room', () async {
       build();

@@ -97,6 +97,7 @@ void main() {
     mic.answer = MicAccess.denied;
     await pump(tester, LiveCallPage(newSitting: newSitting));
     expect(find.text(MicAccessPanel.deniedBody), findsOneWidget);
+    expect(tokens.asked, isEmpty, reason: 'a no to the mic costs no token');
 
     mic.answer = MicAccess.granted;
     await tester.tap(find.text('Allow the mic'));

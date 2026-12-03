@@ -85,11 +85,12 @@ void main() {
 
   group('start', () {
     test(
-      'token in the picked language, then the room, listening before it connects',
+      'mic, then a token in the picked language, then the room, listening before it connects',
       () async {
         await sitting.start();
 
         expect(tokens.asked, [CallLanguage.ta]);
+        expect(mic.asked, 1, reason: 'asked once, not again at the join');
         expect(sitting.phase, SittingPhase.live);
         expect(log.first, 'feed for link 0');
         expect(links.single.calls, [
@@ -98,6 +99,19 @@ void main() {
         ]);
       },
     );
+
+    test('no token is asked for until the mic is answered', () async {
+      mic.gate = Completer<void>();
+      final starting = sitting.start();
+      await pumpEventQueue();
+      expect(mic.asked, 1);
+      expect(tokens.asked, isEmpty);
+
+      mic.gate!.complete();
+      await starting;
+      expect(tokens.asked, hasLength(1));
+      expect(sitting.phase, SittingPhase.live);
+    });
 
     test('the agent\'s events reach the counter screen', () async {
       await goLive();
@@ -158,16 +172,28 @@ void main() {
       expect(sitting.problem, isNull);
     });
 
-    test('mic said no: the mic panel, no room, a token was spent', () async {
+    test('mic said no: the mic panel, no token, no room', () async {
       mic.answer = MicAccess.denied;
       await sitting.start();
       expect(sitting.phase, SittingPhase.micDenied);
+      expect(tokens.asked, isEmpty);
       expect(links, isEmpty);
+      expect(feeds, isEmpty);
 
       mic.answer = MicAccess.blocked;
       await sitting.start();
       expect(sitting.phase, SittingPhase.micBlocked);
+      expect(tokens.asked, isEmpty);
       expect(await sitting.openMicSettings(), isTrue);
+    });
+
+    test('the mic prompt failing says so, with no token', () async {
+      mic.error = Exception('no activity');
+      await sitting.start();
+
+      expect(sitting.phase, SittingPhase.failed);
+      expect(sitting.problem, contains('mic'));
+      expect(tokens.asked, isEmpty);
     });
 
     test('the room not connecting closes the event feed', () async {
@@ -268,6 +294,22 @@ void main() {
         await starting;
         await pumpEventQueue();
 
+        expect(links, isEmpty);
+        expect(sitting.phase, SittingPhase.idle);
+      },
+    );
+
+    test(
+      'going to the background while the mic prompt is up never fetches a token',
+      () async {
+        mic.gate = Completer<void>();
+        final starting = sitting.start();
+        sitting.onLifecycle(AppLifecycleState.paused);
+        mic.gate!.complete();
+        await starting;
+        await pumpEventQueue();
+
+        expect(tokens.asked, isEmpty);
         expect(links, isEmpty);
         expect(sitting.phase, SittingPhase.idle);
       },
