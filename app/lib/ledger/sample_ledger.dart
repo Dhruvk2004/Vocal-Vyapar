@@ -60,10 +60,12 @@ class SampleLedgerReads implements LedgerReads {
     final status = switch (approvals.statusOf(id)) {
       ApprovalStatus.pending => EntryStatus.pending,
       ApprovalStatus.approved => EntryStatus.saved,
-      ApprovalStatus.rejected || ApprovalStatus.expired => EntryStatus.rejected,
+      ApprovalStatus.rejected => EntryStatus.rejected,
+      ApprovalStatus.expired => EntryStatus.expired,
     };
     return LedgerEntry(
       id: e.id,
+      kind: e.kind,
       time: e.time,
       customer: e.customer,
       items: e.items,
@@ -205,7 +207,7 @@ class SampleLedgerReads implements LedgerReads {
         customer: e.customer,
         items: items,
         total: e.amount,
-        payment: e.payment,
+        payment: e.payment!, // the sample's bills are all sales
         previousDue: previousDue,
         thisCredit: thisCredit,
         totalDue: totalDue,

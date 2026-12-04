@@ -67,8 +67,11 @@ void main() {
           expect(entries[i].time.isBefore(entries[i - 1].time), isTrue);
         }
         expect(entries.every((e) => e.time.day == today.day), isTrue);
+        // Every status but expired: the sample's held sale only expires if left unanswered.
         expect(
-          EntryStatus.values.every((s) => entries.any((e) => e.status == s)),
+          EntryStatus.values
+              .where((s) => s != EntryStatus.expired)
+              .every((s) => entries.any((e) => e.status == s)),
           isTrue,
         );
         expect((await reads.todaySummary()).customersWithDues, 5);

@@ -1,5 +1,32 @@
 // Display-only formatting (owner: Dhruv). Works on the strings the worker sent: it moves commas
 // and drops ".00", it never parses or adds money (AGENTS.md rule 3).
+import '../ledger/ledger_reads.dart';
+
+/// Who an entry is about: the customer, "Cash sale" for a walk-in, "Stock in" for a restock.
+String entryWho(LedgerEntry e) => switch (e.kind) {
+  EntryKind.sale => e.customer ?? 'Cash sale',
+  EntryKind.payment => e.customer ?? 'Payment',
+  EntryKind.restock => 'Stock in',
+};
+
+/// The word after the amount: "cash" or "credit" for a sale, "paid" for a payment. Null for a
+/// restock, which shows no money.
+String? entryMoneyWord(LedgerEntry e) => switch (e.kind) {
+  EntryKind.sale => e.payment?.label.toLowerCase(),
+  EntryKind.payment => 'paid',
+  EntryKind.restock => null,
+};
+
+/// "₹90 credit", "₹200 paid"; null for a restock.
+String? entryMoney(LedgerEntry e) {
+  final word = entryMoneyWord(e);
+  if (word == null) return null;
+  return '${formatRupees(e.amount)} $word';
+}
+
+/// "Parle-G × 24, Maggi × 2".
+String entryItems(LedgerEntry e) =>
+    e.items.map((i) => '${i.name} × ${i.qty}').join(', ');
 
 /// "125000.00" → "₹1,25,000", "90.50" → "₹90.50", "-20.00" → "-₹20". Indian digit grouping.
 String formatRupees(String amount) {
