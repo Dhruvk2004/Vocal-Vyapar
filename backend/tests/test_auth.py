@@ -1,6 +1,7 @@
 """Sign-in on every route (contract 3, D24, Q1), with the token checks swapped for fakes and real Postgres.
 
-Routes not built yet answer 501 `not_built` after sign-in, so 501 here means "signed in and allowed".
+Past sign-in a route answers its own result (501 `not_built` until it is built, 404 for an unknown id), so
+anything but 401 or 403 here means "signed in and allowed".
 The `api` client and the fake TOKENS are in conftest.py.
 """
 import pytest
@@ -42,13 +43,13 @@ def test_signed_in_without_a_shop_is_not_a_member(api, method, path, body):
 def test_a_helper_cannot_open_owner_screens(api, method, path, body):
     response = call(api, method, path, body, "ramu")
     assert (response.status_code, response.json()) == (403, {"detail": "owner_only"})
-    assert call(api, method, path, body, "owner-email").status_code == 501
+    assert call(api, method, path, body, "owner-email").status_code not in (401, 403)
 
 
 @pytest.mark.parametrize("method,path,body", MEMBER_ROUTES)
 def test_both_roles_reach_member_routes(api, method, path, body):
-    assert call(api, method, path, body, "ramu").status_code == 501
-    assert call(api, method, path, body, "owner-email").status_code == 501
+    assert call(api, method, path, body, "ramu").status_code not in (401, 403)
+    assert call(api, method, path, body, "owner-email").status_code not in (401, 403)
 
 
 def test_the_first_call_creates_the_user_named_from_google(api):
@@ -117,9 +118,9 @@ def test_without_worker_settings_every_worker_call_is_refused(monkeypatch):
 
 
 def test_the_approval_route_takes_the_owner_or_the_worker(api):
-    assert call(api, "GET", "/approvals/a-1", token="owner-email").status_code == 501
+    assert call(api, "GET", "/approvals/a-1", token="owner-email").json() == {"detail": "not_found"}
     assert call(api, "GET", "/approvals/a-1", token="ramu").json() == {"detail": "owner_only"}
-    assert call(api, "GET", "/approvals/a-1", None, "worker", {"X-VV-User": "uid-ramu"}).status_code == 501
+    assert call(api, "GET", "/approvals/a-1", None, "worker", {"X-VV-User": "uid-ramu"}).json() == {"detail": "not_found"}
     assert call(api, "GET", "/approvals/a-1", None, "ramu", {"X-VV-User": "uid-ramu"}).status_code == 401
 
 

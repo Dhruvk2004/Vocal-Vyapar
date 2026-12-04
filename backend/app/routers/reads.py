@@ -1,11 +1,14 @@
 """Read endpoints for the app's screens (contract 2, A → C) and the approval loop (contract 4)."""
 from typing import Annotated
 
-from fastapi import APIRouter, Path
+from fastapi import APIRouter, HTTPException, Path
 
-from app.deps import AppMember, ApprovalReader, Owner
+from app import approvals, ledger
+from app.deps import AppMember, ApprovalReader, Owner, SessionDep
+from app.money import money_str
 from app.routers._stub import errors, not_built
 from app.schemas import reads as r
+from app.schemas.common import RuleWarning
 
 router = APIRouter(tags=["reads"])
 
@@ -13,51 +16,100 @@ _MEMBER = {"_401": "unauthenticated", "_403": "not_member"}
 _OWNER = {"_401": "unauthenticated", "_403": "not_member | owner_only"}
 
 Id = Annotated[str, Path(min_length=1, max_length=64)]
+NOT_FOUND = HTTPException(status_code=404, detail="not_found")
+ALREADY_DECIDED = HTTPException(status_code=409, detail="already_decided")
 
 
-@router.get("/entries/today", response_model=r.EntriesToday, responses=errors(**_MEMBER))
+@router.get("/entries/today", response_model=r.EntriesToday, responses=errors(**_MEMBER, unbuilt=True))
 async def entries_today(member: AppMember):
     """S03, S04, S29: a helper's own entries, or the whole shop's for the owner."""
     raise not_built()
 
 
-@router.get("/summary/today", response_model=r.SummaryToday, responses=errors(**_OWNER))
+@router.get("/summary/today", response_model=r.SummaryToday, responses=errors(**_OWNER, unbuilt=True))
 async def summary_today(owner: Owner):
     """S04 tiles, owner only."""
     raise not_built()
 
 
-@router.get("/credit", response_model=r.CreditList, responses=errors(**_OWNER))
+@router.get("/credit", response_model=r.CreditList, responses=errors(**_OWNER, unbuilt=True))
 async def credit_list(owner: Owner):
     """S26, owner only."""
     raise not_built()
 
 
-@router.get("/stock", response_model=r.StockList, responses=errors(**_OWNER))
+@router.get("/stock", response_model=r.StockList, responses=errors(**_OWNER, unbuilt=True))
 async def stock_list(owner: Owner):
     """S27, owner only."""
     raise not_built()
 
 
-@router.get("/entries/{entry_id}/bill", response_model=r.Bill, responses=errors(**_MEMBER, _404="not_found"))
+@router.get("/entries/{entry_id}/bill", response_model=r.Bill, responses=errors(**_MEMBER, _404="not_found", unbuilt=True))
 async def bill(entry_id: Id, member: AppMember):
     """S23. A helper sees only their own sales. A payment, restock, held sale or another shop's
     entry is `not_found`."""
     raise not_built()
 
 
-@router.get("/customers/{customer_id}/ledger", response_model=r.CustomerLedger, responses=errors(**_OWNER, _404="not_found"))
+@router.get("/customers/{customer_id}/ledger", response_model=r.CustomerLedger, responses=errors(**_OWNER, _404="not_found", unbuilt=True))
 async def customer_ledger(customer_id: Id, owner: Owner):
     """S28, optional: built last, dropped first."""
     raise not_built()
 
 
 @router.get("/approvals/{approval_id}", response_model=r.ApprovalDetail, responses=errors(**_OWNER, _404="not_found"))
-async def approval(approval_id: Id, reader: ApprovalReader):
+def approval(approval_id: Id, reader: ApprovalReader, session: SessionDep):
     """The owner opens S20 with a Firebase ID token. The worker polls every 2 s with its own token
-    and `X-VV-User` (Q1); it sees only the approvals it asked for. Past 2 minutes a pending approval
-    reads as `expired` (R10)."""
-    raise not_built()
+    and `X-VV-User` (Q1); it sees only the approvals of the helper it acts for. Past 2 minutes a pending
+    approval reads as `expired` (R10). Once approved, `saved` holds what contract 1's `saved` event needs
+    (gap 1), the same on every poll (app/approvals.py)."""
+    try:
+        found = approvals.find(
+            session, approval_id, shop_id=reader.shop_id, user_id=reader.user_id, via=reader.via
+        )
+    except approvals.NotFound:
+        raise NOT_FOUND from None
+    return _detail(approvals.detail(session, found))
+
+
+def _money(value) -> str | None:
+    return money_str(value) if value is not None else None
+
+
+def _detail(d: approvals.Detail) -> r.ApprovalDetail:
+    a = d.approval
+    saved = None
+    if d.saved is not None:
+        saved = r.SavedResult(
+            txn_id=d.saved.txn.id,
+            total=money_str(d.saved.txn.total),
+            payment=d.saved.txn.payment,
+            customer_balance=_money(d.saved.customer_balance),
+            warnings=[RuleWarning(code=w.code, message=w.message) for w in d.saved.warnings],
+        )
+    return r.ApprovalDetail(
+        id=a.id,
+        draft_id=a.draft_id,
+        helper=d.helper,
+        reason=a.reasons[0],
+        reasons=a.reasons,
+        held_since=ledger.india_time(a.held_at),
+        expires_at=ledger.india_time(a.expires_at),
+        customer=d.customer,
+        items=[
+            r.BillItem(name=l.name, qty=l.qty, unit_price=money_str(l.unit_price), line_total=money_str(l.line_total))
+            for l in d.lines
+        ],
+        total=money_str(a.total),
+        payment=a.payment,
+        status=a.status,
+        limit=_money(d.limit),
+        previous_due=_money(d.previous_due),
+        this_credit=_money(d.this_credit),
+        new_due=_money(d.new_due),
+        over_by=_money(d.over_by),
+        saved=saved,
+    )
 
 
 @router.post(
@@ -65,6 +117,15 @@ async def approval(approval_id: Id, reader: ApprovalReader):
     response_model=r.DecisionOut,
     responses=errors(**_OWNER, _404="not_found", _409="already_decided"),
 )
-async def decide(approval_id: Id, body: r.DecisionIn, owner: Owner):
-    """Owner only, no reason (R11). Approve saves the held sale to the ledger; reject drops it."""
-    raise not_built()
+def decide(approval_id: Id, body: r.DecisionIn, owner: Owner, session: SessionDep):
+    """Owner only, no reason (R11). Approve saves the held sale to the ledger, as held; reject drops it.
+    After the 2 minutes the answer is `expired` and nothing is saved. Only the first answer counts: a
+    second one (another owner phone, R12) is 409 `already_decided`; read the approval for that answer."""
+    try:
+        found = approvals.find(session, approval_id, shop_id=owner.shop_id, user_id=owner.user_id, via=owner.via)
+        status = approvals.decide(session, found, owner_id=owner.user_id, approve=body.decision == "approve")
+    except approvals.NotFound:
+        raise NOT_FOUND from None
+    except approvals.AlreadyDecided:
+        raise ALREADY_DECIDED from None
+    return r.DecisionOut(status=status)

@@ -8,13 +8,14 @@ from datetime import timedelta
 
 from fastapi import APIRouter, HTTPException
 from sqlalchemy import func, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app import livekit
 from app.deps import AppMember, AppUser, SessionDep
-from app.models import JoinAttempt, Membership, Shop, User
-from app.routers._stub import errors, not_built
+from app.models import Device, JoinAttempt, Membership, Shop, User
+from app.routers._stub import errors
 from app.schemas.account import DeviceIn, JoinIn, JoinOut, Me, NameIn, TokenIn, TokenOut
 from app.schemas.common import Ok
 
@@ -130,6 +131,15 @@ def livekit_token(body: TokenIn, member: AppMember):
 
 
 @router.post("/devices", response_model=Ok, responses=errors(_401="unauthenticated", _403="not_member"))
-async def register_device(body: DeviceIn, member: AppMember):
-    """Saves this phone's FCM token. Several per account (R12); pushes go to all of them."""
-    raise not_built()
+def register_device(body: DeviceIn, member: AppMember, session: SessionDep):
+    """Saves this phone's FCM token. Several per account (R12); pushes go to all of them. Sending the same
+    token again only refreshes it; a token now signed in to another account moves to that account."""
+    session.execute(
+        insert(Device)
+        .values(user_id=member.user_id, fcm_token=body.fcm_token)
+        .on_conflict_do_update(
+            index_elements=[Device.fcm_token], set_={"user_id": member.user_id, "updated_at": func.now()}
+        )
+    )
+    session.commit()
+    return Ok()
