@@ -20,7 +20,9 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    column,
     func,
+    table,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -226,3 +228,8 @@ class Approval(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     decided_by: Mapped[str | None] = mapped_column(ForeignKey("users.id"))
+
+
+# The two views app/db.py creates, for reading in queries (never written).
+customer_dues = table("customer_dues", column("customer_id", String), column("shop_id", String), column("due", MONEY))
+product_stock = table("product_stock", column("product_id", String), column("shop_id", String), column("stock", Integer))

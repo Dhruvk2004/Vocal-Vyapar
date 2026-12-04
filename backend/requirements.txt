@@ -7,3 +7,4 @@ sqlalchemy>=2.0,<3
 psycopg[binary]>=3.2
 google-auth[requests]>=2.30,<3
 livekit-api>=1.2,<2
+rapidfuzz>=3.9,<4
