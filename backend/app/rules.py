@@ -17,13 +17,13 @@ Warnings, for everyone, never blocking:
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from datetime import timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal
 
 from sqlalchemy import exists, func, select
 from sqlalchemy.orm import Session, aliased
 
-from app.models import Customer, Product, Txn, TxnLine, customer_dues, product_stock
+from app.models import Customer, Product, StockMove, Txn, TxnLine, customer_dues, product_stock
 from app.money import money_str, to_money
 from app.pricing import Priced, price
 
@@ -81,18 +81,34 @@ def _has_saved_sale(session: Session, customer_id: str) -> bool:
     return bool(session.scalar(select(exists().where(Txn.customer_id == customer_id, Txn.kind == "sale"))))
 
 
-def _stock_warnings(session: Session, shop_id: str, priced: Priced) -> list[Note]:
+def stock_warnings(session: Session, shop_id: str, priced: Priced, before: datetime | None = None) -> list[Note]:
+    """Low and out of stock after this sale. With `before`, stock is counted from the moves saved before that
+    moment, so a sale saved earlier (an approved one) gets the same warnings every time it is read."""
     wanted = Counter()
     names: dict[str, str] = {}
     for line in priced.lines:
         wanted[line.product_id] += line.qty
         names[line.product_id] = line.name
-    rows = session.execute(
-        select(Product.id, Product.reorder_level, product_stock.c.stock)
-        .join(product_stock, product_stock.c.product_id == Product.id)
-        .where(Product.id.in_(wanted), Product.shop_id == shop_id)
-    ).all()
-    levels = {pid: (reorder, stock) for pid, reorder, stock in rows}
+    if before is None:
+        rows = session.execute(
+            select(Product.id, Product.reorder_level, product_stock.c.stock)
+            .join(product_stock, product_stock.c.product_id == Product.id)
+            .where(Product.id.in_(wanted), Product.shop_id == shop_id)
+        ).all()
+        levels = {pid: (reorder, stock) for pid, reorder, stock in rows}
+    else:
+        moved = dict(
+            session.execute(
+                select(StockMove.product_id, func.sum(StockMove.delta))
+                .join(Txn, Txn.id == StockMove.txn_id)
+                .where(StockMove.product_id.in_(wanted), Txn.shop_id == shop_id, Txn.at < before)
+                .group_by(StockMove.product_id)
+            ).all()
+        )
+        reorders = session.execute(
+            select(Product.id, Product.reorder_level).where(Product.id.in_(wanted), Product.shop_id == shop_id)
+        ).all()
+        levels = {pid: (reorder, int(moved.get(pid, 0))) for pid, reorder in reorders}
     out = []
     for pid, qty in wanted.items():  # in the order the products were first said
         reorder, stock = levels[pid]
@@ -191,5 +207,5 @@ def evaluate(session: Session, *, shop_id: str, role: str, customer_id: str | No
         verdict.needs_approval = bool(verdict.reasons)
     else:
         verdict.warnings.extend(breaks)
-    verdict.warnings.extend(_stock_warnings(session, shop_id, priced))
+    verdict.warnings.extend(stock_warnings(session, shop_id, priced))
     return verdict

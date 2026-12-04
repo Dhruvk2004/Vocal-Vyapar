@@ -11,13 +11,15 @@ def not_built() -> HTTPException:
     return HTTPException(status_code=501, detail=NOT_BUILT)
 
 
-def errors(**codes_by_status: str) -> dict[int | str, dict]:
+def errors(*, unbuilt: bool = False, **codes_by_status: str) -> dict[int | str, dict]:
     """OpenAPI `responses` for a route: `errors(_404="wrong_code", _409="already_member")`.
 
     Every error body is `{"detail": "<code>"}`; several codes for one status are separated by " | ".
+    `unbuilt=True` adds the 501 a route answers until its PR lands; built routes don't list it.
     """
     out: dict[int | str, dict] = {}
     for key, codes in codes_by_status.items():
         out[int(key.lstrip("_"))] = {"model": ErrorBody, "description": f"`detail`: {codes}"}
-    out[501] = {"model": ErrorBody, "description": f"`detail`: {NOT_BUILT} (until this route's PR lands)"}
+    if unbuilt:
+        out[501] = {"model": ErrorBody, "description": f"`detail`: {NOT_BUILT} (until this route's PR lands)"}
     return out

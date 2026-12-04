@@ -248,6 +248,7 @@ def commit_sale(
         raise ConfirmDuplicate
     try:
         if verdict.needs_approval:
+            held_at = datetime.now(timezone.utc)  # one clock for both: expires_at is exactly 2 minutes later (R10)
             approval = Approval(
                 id=f"a-{secrets.token_hex(5)}",
                 shop_id=shop_id,
@@ -259,7 +260,8 @@ def commit_sale(
                 lines=lines_to_json(verdict.priced.lines),
                 reasons=verdict.reasons,
                 status="pending",
-                expires_at=datetime.now(timezone.utc) + APPROVAL_WAIT,
+                held_at=held_at,
+                expires_at=held_at + APPROVAL_WAIT,
             )
             session.add(approval)
             session.commit()

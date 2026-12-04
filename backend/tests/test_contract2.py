@@ -52,6 +52,7 @@ BUILT = {
     ("POST", "/tools/calculate_total"), ("POST", "/tools/add_customer"), ("POST", "/tools/check_rules"),
     ("POST", "/tools/commit"), ("POST", "/tools/record_payment"), ("POST", "/tools/restock"),
     ("POST", "/tools/undo_last"), ("POST", "/tools/show_bill"),
+    ("POST", "/devices"), ("GET", "/approvals/{approval_id}"), ("POST", "/approvals/{approval_id}/decision"),
 }
 
 # Every field that carries money, by name. A new money field must be added here.
@@ -103,7 +104,7 @@ def test_every_unbuilt_route_answers_not_built_with_its_example(method, path, op
 
 @pytest.mark.parametrize("method,path,op", list(_operations()), ids=lambda v: v if isinstance(v, str) else "")
 def test_every_route_documents_its_errors_and_sign_in(method, path, op):
-    assert "501" in op["responses"]
+    assert ("501" in op["responses"]) == ((method, path) not in BUILT), "only routes not built yet list 501"
     assert "401" in op["responses"]
     assert op.get("security"), f"{method} {path} shows no sign-in"
 
