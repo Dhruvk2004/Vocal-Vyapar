@@ -56,7 +56,7 @@ def undone():
     return exists().where(reversal.reverses_txn_id == Txn.id)
 
 
-def _names(session: Session, user_ids: set[str]) -> dict[str, str]:
+def names(session: Session, user_ids: set[str]) -> dict[str, str]:
     """Each person's name, or "Owner" / "Helper" by role until they give one (contract 3)."""
     if not user_ids:
         return {}
@@ -96,7 +96,7 @@ def entries(session: Session, *, shop_id: str, user_id: str, role: str) -> list[
             .order_by(TxnLine.id)
         ):
             lines[txn_id].append((name, qty))
-    names = _names(session, {t.entered_by for t, _, _ in txns if t.entered_by} | {a.helper_id for a, _ in holds})
+    who = names(session, {t.entered_by for t, _, _ in txns if t.entered_by} | {a.helper_id for a, _ in holds})
 
     rows = [
         Row(
@@ -107,7 +107,7 @@ def entries(session: Session, *, shop_id: str, user_id: str, role: str) -> list[
             items=lines[t.id],
             amount=to_money(t.total),
             payment="cash" if t.kind == "payment" else t.payment,
-            entered_by=names.get(t.entered_by, "Helper"),
+            entered_by=who.get(t.entered_by, "Helper"),
             status="undone" if undone else "saved",
             approval_id=None,
         )
@@ -124,7 +124,7 @@ def entries(session: Session, *, shop_id: str, user_id: str, role: str) -> list[
                 items=[(line.name, line.qty) for line in lines_from_json(a.lines)],
                 amount=to_money(a.total),
                 payment=a.payment,
-                entered_by=names.get(a.helper_id, "Helper"),
+                entered_by=who.get(a.helper_id, "Helper"),
                 status=status,
                 approval_id=a.id if status == "pending" else None,
             )

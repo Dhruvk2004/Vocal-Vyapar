@@ -3,7 +3,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Path
 
-from app import approvals, ledger, lists, today
+from app import approvals, bills, ledger, lists, today
 from app.deps import AppMember, ApprovalReader, Owner, SessionDep
 from app.money import money_str
 from app.routers._stub import errors, not_built
@@ -96,11 +96,33 @@ def stock_list(owner: Owner, session: SessionDep):
     )
 
 
-@router.get("/entries/{entry_id}/bill", response_model=r.Bill, responses=errors(**_MEMBER, _404="not_found", unbuilt=True))
-async def bill(entry_id: Id, member: AppMember):
-    """S23. A helper sees only their own sales. A payment, restock, held sale or another shop's
-    entry is `not_found`."""
-    raise not_built()
+@router.get("/entries/{entry_id}/bill", response_model=r.Bill, responses=errors(**_MEMBER, _404="not_found"))
+def bill(entry_id: Id, member: AppMember, session: SessionDep):
+    """S23: a saved sale from the caller's shop, any day; a helper opens only their own. A payment,
+    restock, held sale, undone sale or another shop's entry is `not_found`. The dues are as they stood when
+    the sale was saved, so a bill never changes later (app/bills.py)."""
+    try:
+        b = bills.bill(
+            session, entry_id=entry_id, shop_id=member.shop_id, user_id=member.user_id, role=member.role
+        )
+    except bills.NotFound:
+        raise NOT_FOUND from None
+    return r.Bill(
+        entry_id=b.entry_id,
+        shop_name=b.shop_name,
+        customer=b.customer,
+        time=b.time,
+        entered_by=b.entered_by,
+        items=[
+            r.BillItem(name=i.name, qty=i.qty, unit_price=money_str(i.unit_price), line_total=money_str(i.line_total))
+            for i in b.items
+        ],
+        total=money_str(b.total),
+        payment=b.payment,
+        previous_due=_money(b.previous_due),
+        this_credit=_money(b.this_credit),
+        total_due=_money(b.total_due),
+    )
 
 
 @router.get("/customers/{customer_id}/ledger", response_model=r.CustomerLedger, responses=errors(**_OWNER, _404="not_found", unbuilt=True))
