@@ -32,5 +32,14 @@ class Settings(BaseSettings):
     livekit_api_secret: SecretStr | None = None
     livekit_agent_name: str = "vocal-vyapar-agent"  # R2: the name the worker registers with
 
+    # CORS for the app's web build (app/main.py). CORS_ORIGINS is comma-separated, exact origins; local
+    # testing is any port on plain http localhost / 127.0.0.1. Set either to tighten it later.
+    cors_origins: str = "https://vocalvyapar.web.app,https://vocalvyapar.firebaseapp.com"
+    cors_origin_regex: str = r"http://(localhost|127\.0\.0\.1)(:\d{1,5})?"
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
 
 settings = Settings()

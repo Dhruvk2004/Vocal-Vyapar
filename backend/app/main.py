@@ -7,11 +7,13 @@ import logging
 import time
 
 from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app import db
 from app.deps import check_worker_dev_setting
 from app.routers import account, reads, tools
+from app.settings import settings
 
 check_worker_dev_setting()
 
@@ -44,6 +46,18 @@ async def time_each_request(request: Request, call_next):
     log.info("%s %s %s %.1fms", request.method, request.url.path, response.status_code, ms)
     return response
 
+
+# Added last, so it runs first: a browser's preflight (OPTIONS, never signed in) is answered here before any
+# route or sign-in check. Real calls still need their token; this only lets the web build read the answer.
+# The app sends a Bearer header and no cookies, so no credentials.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origin_list,
+    allow_origin_regex=settings.cors_origin_regex or None,
+    allow_methods=["GET", "POST", "PUT", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
+    allow_credentials=False,
+)
 
 app.include_router(account.router)
 app.include_router(tools.router)
