@@ -6,7 +6,7 @@ and that spec is contract 2. Every route answers 501 `not_built` until its PR la
 from fastapi import APIRouter, HTTPException
 from sqlalchemy import select
 
-from app import customers, pricing, rules
+from app import customers, ledger, pricing, rules
 from app.deps import SessionDep, WorkerMember
 from app.lookup import best_matches
 from app.models import Customer, CustomerAlias, Product, ProductAlias, customer_dues, product_stock
@@ -33,6 +33,7 @@ _WORKER = {"_401": "unauthenticated", "_403": "not_member"}
 UNKNOWN_PRODUCT = HTTPException(status_code=404, detail="unknown_product")
 UNKNOWN_CUSTOMER = HTTPException(status_code=404, detail="unknown_customer")
 CREDIT_NEEDS_CUSTOMER = HTTPException(status_code=422, detail="credit_needs_customer")
+CONFIRM_DUPLICATE = HTTPException(status_code=409, detail="confirm_duplicate")
 
 
 def _priced(session, shop_id: str, items) -> pricing.Priced:
@@ -208,11 +209,46 @@ def check_rules(body: t.CheckRulesIn, member: WorkerMember, session: SessionDep)
         _422="credit_needs_customer",
     ),
 )
-async def commit(body: t.CommitIn, member: WorkerMember):
+def commit(body: t.CommitIn, member: WorkerMember, session: SessionDep):
     """Re-prices and re-checks on the server, then saves the sale, or holds it for the owner and
     sends the push (contract 4). 409 `confirm_duplicate`: ask the caller, then send again with
-    `confirm_duplicate: true`. Once held, the worker only polls GET /approvals/{id}; it never commits again."""
-    raise not_built()
+    `confirm_duplicate: true`. Once held, the worker only polls GET /approvals/{id}; it never commits again.
+
+    The same `draft_id` again returns the first answer and saves nothing new (app/ledger.py).
+    """
+    try:
+        result = ledger.commit_sale(
+            session,
+            shop_id=member.shop_id,
+            user_id=member.user_id,
+            role=member.role,
+            draft_id=body.draft_id,
+            customer_id=body.customer_id,
+            items=body.items,
+            payment=body.payment,
+            confirm_duplicate=body.confirm_duplicate,
+        )
+    except pricing.UnknownProduct:
+        raise UNKNOWN_PRODUCT from None
+    except rules.UnknownCustomer:
+        raise UNKNOWN_CUSTOMER from None
+    except rules.CreditNeedsCustomer:
+        raise CREDIT_NEEDS_CUSTOMER from None
+    except ledger.ConfirmDuplicate:
+        raise CONFIRM_DUPLICATE from None
+    if isinstance(result, ledger.HeldSale):
+        approval = result.approval
+        return t.Pending(
+            approval_id=approval.id, reason=approval.reasons[0], reasons=approval.reasons,
+            expires_at=ledger.india_time(approval.expires_at),
+        )
+    return t.Saved(
+        txn_id=result.txn.id,
+        total=money_str(result.txn.total),
+        payment=result.txn.payment,
+        customer_balance=money_str(result.customer_balance) if result.customer_balance is not None else None,
+        warnings=[t.RuleWarning(code=w.code, message=w.message) for w in result.warnings],
+    )
 
 
 @router.post(
