@@ -51,7 +51,7 @@ class Tiles:
     credit_repaid: Decimal
 
 
-def _undone():
+def undone():
     reversal = aliased(Txn)
     return exists().where(reversal.reverses_txn_id == Txn.id)
 
@@ -73,7 +73,7 @@ def entries(session: Session, *, shop_id: str, user_id: str, role: str) -> list[
     now = datetime.now(timezone.utc)
 
     txn_query = (
-        select(Txn, Customer.name, _undone().label("undone"))
+        select(Txn, Customer.name, undone().label("undone"))
         .outerjoin(Customer, Customer.id == Txn.customer_id)
         .where(Txn.shop_id == shop_id, Txn.kind.in_(KINDS), Txn.at >= since)
     )
@@ -139,7 +139,7 @@ def tiles(session: Session, *, shop_id: str) -> Tiles:
         (key, to_money(total))
         for key, total in session.execute(
             select(Txn.kind + ":" + func.coalesce(Txn.payment, ""), func.sum(Txn.total))
-            .where(Txn.shop_id == shop_id, Txn.kind.in_(("sale", "payment")), Txn.at >= since, ~_undone())
+            .where(Txn.shop_id == shop_id, Txn.kind.in_(("sale", "payment")), Txn.at >= since, ~undone())
             .group_by(Txn.kind, Txn.payment)
         ).all()
     )

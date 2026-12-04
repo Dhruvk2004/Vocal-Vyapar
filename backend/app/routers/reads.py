@@ -3,7 +3,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Path
 
-from app import approvals, ledger, today
+from app import approvals, ledger, lists, today
 from app.deps import AppMember, ApprovalReader, Owner, SessionDep
 from app.money import money_str
 from app.routers._stub import errors, not_built
@@ -60,16 +60,40 @@ def summary_today(owner: Owner, session: SessionDep):
     )
 
 
-@router.get("/credit", response_model=r.CreditList, responses=errors(**_OWNER, unbuilt=True))
-async def credit_list(owner: Owner):
-    """S26, owner only."""
-    raise not_built()
+@router.get("/credit", response_model=r.CreditList, responses=errors(**_OWNER))
+def credit_list(owner: Owner, session: SessionDep):
+    """S26, owner only: everyone who owes something now, largest due first. `received_today` is what they
+    paid since midnight India time, not counting undone payments. Totals match the Today tiles: an advance
+    is not a due (app/lists.py)."""
+    c = lists.credit(session, shop_id=owner.shop_id)
+    return r.CreditList(
+        total_due=money_str(c.total_due),
+        customers_with_dues=c.customers_with_dues,
+        over_limit=c.over_limit,
+        customers=[
+            r.CreditCustomer(
+                id=o.id,
+                name=o.name,
+                due=money_str(o.due),
+                limit=money_str(o.limit),
+                over_by=_money(o.over_by),
+                received_today=_money(o.received_today),
+            )
+            for o in c.customers
+        ],
+    )
 
 
-@router.get("/stock", response_model=r.StockList, responses=errors(**_OWNER, unbuilt=True))
-async def stock_list(owner: Owner):
-    """S27, owner only."""
-    raise not_built()
+@router.get("/stock", response_model=r.StockList, responses=errors(**_OWNER))
+def stock_list(owner: Owner, session: SessionDep):
+    """S27, owner only: every product by name, with what's left (below zero when more was sold than was on
+    record) and its status (app/lists.py)."""
+    return r.StockList(
+        products=[
+            r.StockItem(id=p.id, name=p.name, left=p.left, reorder_level=p.reorder_level, status=p.status)
+            for p in lists.stock(session, shop_id=owner.shop_id)
+        ]
+    )
 
 
 @router.get("/entries/{entry_id}/bill", response_model=r.Bill, responses=errors(**_MEMBER, _404="not_found", unbuilt=True))
