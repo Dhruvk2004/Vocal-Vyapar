@@ -86,8 +86,8 @@ def test_after_joining_get_me_answers_as_a_helper_with_the_google_name(api):
     assert api.call("GET", "/me", token="stranger").json() == {
         "user_id": "uid-stranger", "name": "Stranger Danger", "role": "helper", **SHOP, "shop_code": None,
     }
-    # And reaches helper routes from now on (still 501 until they are built).
-    assert api.call("GET", "/entries/today", token="stranger").status_code == 501
+    # And reaches helper routes from now on: nothing of theirs yet today.
+    assert api.call("GET", "/entries/today", token="stranger").json() == {"entries": []}
 
 
 def test_a_wrong_code_is_wrong_code(api):
