@@ -50,7 +50,7 @@ BUILT = {
     ("GET", "/me"), ("PUT", "/me"), ("POST", "/shops/join"), ("POST", "/livekit/token"),
     ("POST", "/tools/lookup_customer"), ("POST", "/tools/lookup_product"),
     ("POST", "/tools/calculate_total"), ("POST", "/tools/add_customer"), ("POST", "/tools/check_rules"),
-    ("POST", "/tools/commit"),
+    ("POST", "/tools/commit"), ("POST", "/tools/record_payment"), ("POST", "/tools/restock"),
 }
 
 # Every field that carries money, by name. A new money field must be added here.

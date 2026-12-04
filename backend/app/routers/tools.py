@@ -10,7 +10,7 @@ from app import customers, ledger, pricing, rules
 from app.deps import SessionDep, WorkerMember
 from app.lookup import best_matches
 from app.models import Customer, CustomerAlias, Product, ProductAlias, customer_dues, product_stock
-from app.money import money_str
+from app.money import money_str, to_money
 from app.routers._stub import errors, not_built
 from app.schemas import tools as t
 
@@ -34,6 +34,8 @@ UNKNOWN_PRODUCT = HTTPException(status_code=404, detail="unknown_product")
 UNKNOWN_CUSTOMER = HTTPException(status_code=404, detail="unknown_customer")
 CREDIT_NEEDS_CUSTOMER = HTTPException(status_code=422, detail="credit_needs_customer")
 CONFIRM_DUPLICATE = HTTPException(status_code=409, detail="confirm_duplicate")
+DRAFT_ID_USED = HTTPException(status_code=409, detail="draft_id_used")
+AMOUNT_NOT_POSITIVE = HTTPException(status_code=422, detail="amount_not_positive")
 
 
 def _priced(session, shop_id: str, items) -> pricing.Priced:
@@ -205,7 +207,7 @@ def check_rules(body: t.CheckRulesIn, member: WorkerMember, session: SessionDep)
     responses=errors(
         **_WORKER,
         _404="unknown_customer | unknown_product",
-        _409="confirm_duplicate",
+        _409="confirm_duplicate | draft_id_used",
         _422="credit_needs_customer",
     ),
 )
@@ -214,7 +216,8 @@ def commit(body: t.CommitIn, member: WorkerMember, session: SessionDep):
     sends the push (contract 4). 409 `confirm_duplicate`: ask the caller, then send again with
     `confirm_duplicate: true`. Once held, the worker only polls GET /approvals/{id}; it never commits again.
 
-    The same `draft_id` again returns the first answer and saves nothing new (app/ledger.py).
+    The same `draft_id` again returns the first answer and saves nothing new (app/ledger.py); a `draft_id`
+    already used by a payment or restock is 409 `draft_id_used`.
     """
     try:
         result = ledger.commit_sale(
@@ -236,6 +239,8 @@ def commit(body: t.CommitIn, member: WorkerMember, session: SessionDep):
         raise CREDIT_NEEDS_CUSTOMER from None
     except ledger.ConfirmDuplicate:
         raise CONFIRM_DUPLICATE from None
+    except ledger.DraftUsed:
+        raise DRAFT_ID_USED from None
     if isinstance(result, ledger.HeldSale):
         approval = result.approval
         return t.Pending(
@@ -254,17 +259,63 @@ def commit(body: t.CommitIn, member: WorkerMember, session: SessionDep):
 @router.post(
     "/record_payment",
     response_model=t.RecordPaymentOut,
-    responses=errors(**_WORKER, _404="unknown_customer"),
+    responses=errors(**_WORKER, _404="unknown_customer", _409="draft_id_used", _422="amount_not_positive"),
 )
-async def record_payment(body: t.RecordPaymentIn, member: WorkerMember):
-    """A customer paying back credit. Either role; never held (Q8)."""
-    raise not_built()
+def record_payment(body: t.RecordPaymentIn, member: WorkerMember, session: SessionDep):
+    """A customer paying back credit, in cash. Either role; never held (Q8).
+
+    More than the due is kept as an advance: `customer_balance` goes below zero and an `advance` warning
+    says how much (Q6). The same `draft_id` again returns the first answer and saves nothing new.
+    """
+    try:
+        saved = ledger.record_payment(
+            session,
+            shop_id=member.shop_id,
+            user_id=member.user_id,
+            draft_id=body.draft_id,
+            customer_id=body.customer_id,
+            amount=to_money(body.amount),
+        )
+    except ledger.AmountNotPositive:
+        raise AMOUNT_NOT_POSITIVE from None
+    except rules.UnknownCustomer:
+        raise UNKNOWN_CUSTOMER from None
+    except ledger.DraftUsed:
+        raise DRAFT_ID_USED from None
+    return t.RecordPaymentOut(
+        txn_id=saved.txn.id,
+        amount=money_str(saved.txn.total),
+        customer_balance=money_str(saved.customer_balance),
+        warnings=[t.RuleWarning(code=w.code, message=w.message) for w in saved.warnings],
+    )
 
 
-@router.post("/restock", response_model=t.RestockOut, responses=errors(**_WORKER, _404="unknown_product"))
-async def restock(body: t.RestockIn, member: WorkerMember):
-    """Goods received. Either role; never held (Q8)."""
-    raise not_built()
+@router.post(
+    "/restock",
+    response_model=t.RestockOut,
+    responses=errors(**_WORKER, _404="unknown_product", _409="draft_id_used"),
+)
+def restock(body: t.RestockIn, member: WorkerMember, session: SessionDep):
+    """Goods received. Either role; never held (Q8).
+
+    Items keep the order they came in; `stock_left` is each product's stock after the whole restock. The
+    same `draft_id` again returns the first answer and adds nothing.
+    """
+    try:
+        saved = ledger.restock(
+            session, shop_id=member.shop_id, user_id=member.user_id, draft_id=body.draft_id, items=body.items
+        )
+    except pricing.UnknownProduct:
+        raise UNKNOWN_PRODUCT from None
+    except ledger.DraftUsed:
+        raise DRAFT_ID_USED from None
+    return t.RestockOut(
+        txn_id=saved.txn.id,
+        items=[
+            t.RestockedItem(product_id=i.product_id, name=i.name, qty=i.qty, stock_left=i.stock_left)
+            for i in saved.items
+        ],
+    )
 
 
 @router.post("/undo_last", response_model=t.UndoLastOut, responses=errors(**_WORKER, _404="nothing_to_undo"))

@@ -1,6 +1,6 @@
 """The rules a sale is checked against before it is saved (contract 4, Q4–Q9, R17, R26).
 
-check_rules answers with `evaluate`; commit (next PR) runs the very same function again on the server, so
+check_rules answers with `evaluate`; commit runs the very same function again on the server (app/ledger.py), so
 nothing the worker sends is trusted.
 
 Holds, for a helper's sale only (the owner's same breaks come back as warnings, Q9):
@@ -62,11 +62,11 @@ class Verdict:
         return self.priced.total
 
 
-def _rupees(amount: Decimal) -> str:
+def rupees(amount: Decimal) -> str:
     return f"₹{money_str(amount)}"
 
 
-def _customer(session: Session, shop_id: str, customer_id: str) -> tuple[Customer, Decimal]:
+def customer_with_due(session: Session, shop_id: str, customer_id: str) -> tuple[Customer, Decimal]:
     row = session.execute(
         select(Customer, customer_dues.c.due)
         .join(customer_dues, customer_dues.c.customer_id == Customer.id)
@@ -147,7 +147,7 @@ def evaluate(session: Session, *, shop_id: str, role: str, customer_id: str | No
     breaks: list[Note] = []
 
     if customer_id is not None:
-        customer, due = _customer(session, shop_id, customer_id)
+        customer, due = customer_with_due(session, shop_id, customer_id)
         verdict.customer, verdict.due_before = customer, due
         if payment == "credit":
             limit = to_money(customer.credit_limit)
@@ -158,8 +158,8 @@ def evaluate(session: Session, *, shop_id: str, role: str, customer_id: str | No
                 breaks.append(
                     Note(
                         "credit_over_limit",
-                        f"{customer.name} will owe {_rupees(verdict.due_after)}, "
-                        f"{_rupees(verdict.over_by)} over the {_rupees(limit)} limit.",
+                        f"{customer.name} will owe {rupees(verdict.due_after)}, "
+                        f"{rupees(verdict.over_by)} over the {rupees(limit)} limit.",
                     )
                 )
             if customer.added_by is not None and not _has_saved_sale(session, customer.id):
@@ -171,7 +171,7 @@ def evaluate(session: Session, *, shop_id: str, role: str, customer_id: str | No
             breaks.append(
                 Note(
                     "unusual_rate",
-                    f"{line.name} at {_rupees(line.unit_price)} is far {direction} the list price of {_rupees(line.list_price)}.",
+                    f"{line.name} at {rupees(line.unit_price)} is far {direction} the list price of {rupees(line.list_price)}.",
                 )
             )
             break  # one reason is enough to hold; the read-back names the price
@@ -183,7 +183,7 @@ def evaluate(session: Session, *, shop_id: str, role: str, customer_id: str | No
         verdict.warnings.append(
             Note(
                 "likely_duplicate",
-                f"The same sale to {who} for {_rupees(priced.total)} was saved {_when(session, duplicate)}.",
+                f"The same sale to {who} for {rupees(priced.total)} was saved {_when(session, duplicate)}.",
             )
         )
     if role == "helper":
