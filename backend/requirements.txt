@@ -1,5 +1,9 @@
 # Ledger API runtime (owner: Khushbu). Cloud Run installs only this file.
-fastapi>=0.165,<1
+# Capped so a rebuild can't drift before the freeze: the P5 image (224aaad) ran fastapi 0.165.1 with
+# opentelemetry-api 1.45.3. FastAPI's own request telemetry fails with opentelemetry-api 1.46.0, which
+# changed get_logger(): every request on Cloud Run answered 500 (5 Dec, image 9ebed60). Lift both together.
+fastapi>=0.165,<0.166
+opentelemetry-api>=1.45,<1.46
 uvicorn[standard]>=0.30
 pydantic>=2.7,<3
 pydantic-settings>=2.3
