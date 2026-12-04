@@ -4,7 +4,9 @@
 and answer field, and the error codes.
 """
 from fastapi import FastAPI
+from fastapi.responses import JSONResponse
 
+from app import db
 from app.deps import check_worker_dev_setting
 from app.routers import account, reads, tools
 
@@ -24,5 +26,10 @@ app.include_router(reads.router)
 
 
 @app.get("/health", tags=["ops"])
-async def health() -> dict[str, str]:
-    return {"status": "ok"}
+def health():
+    """Up, and whether the database answers. 503 when it doesn't, so a bad deploy shows at once."""
+    try:
+        db.ping()
+    except Exception:
+        return JSONResponse(status_code=503, content={"status": "ok", "database": "unreachable"})
+    return {"status": "ok", "database": "ok"}

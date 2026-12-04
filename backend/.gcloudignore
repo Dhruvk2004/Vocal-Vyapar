@@ -1,0 +1,11 @@
+# What Cloud Build uploads from the repo root: only what backend/Dockerfile copies.
+/*
+!/backend
+!/contracts
+/backend/*
+!/backend/Dockerfile
+!/backend/requirements.txt
+!/backend/app
+/contracts/*
+!/contracts/seed
+__pycache__/
