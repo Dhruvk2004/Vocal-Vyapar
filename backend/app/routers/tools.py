@@ -3,9 +3,10 @@
 The request and answer models live in app/schemas/tools.py; FastAPI publishes them at /openapi.json,
 and that spec is contract 2. Every route answers 501 `not_built` until its PR lands.
 """
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from sqlalchemy import select
 
+from app import customers, pricing
 from app.deps import SessionDep, WorkerMember
 from app.lookup import best_matches
 from app.models import Customer, CustomerAlias, Product, ProductAlias, customer_dues, product_stock
@@ -29,6 +30,27 @@ TOOL_NAMES = (
 )
 
 _WORKER = {"_401": "unauthenticated", "_403": "not_member"}
+UNKNOWN_PRODUCT = HTTPException(status_code=404, detail="unknown_product")
+
+
+def _priced(session, shop_id: str, items) -> pricing.Priced:
+    try:
+        return pricing.price(session, shop_id, items)
+    except pricing.UnknownProduct:
+        raise UNKNOWN_PRODUCT from None
+
+
+def _priced_items(priced: pricing.Priced) -> list[t.PricedItem]:
+    return [
+        t.PricedItem(
+            product_id=line.product_id,
+            name=line.name,
+            qty=line.qty,
+            unit_price=money_str(line.unit_price),
+            line_total=money_str(line.line_total),
+        )
+        for line in priced.lines
+    ]
 
 
 @router.post("/lookup_customer", response_model=t.LookupCustomerOut, responses=errors(**_WORKER))
@@ -104,10 +126,21 @@ def lookup_product(body: t.LookupProductIn, member: WorkerMember, session: Sessi
 
 
 @router.post("/add_customer", response_model=t.CustomerOut, responses=errors(**_WORKER))
-async def add_customer(body: t.AddCustomerIn, member: WorkerMember):
+def add_customer(body: t.AddCustomerIn, member: WorkerMember, session: SessionDep):
     """Adds a customer the agent couldn't find (R17), with the shop's default credit limit.
-    A helper's credit sale to them is then held as `unknown_customer` (contract 4)."""
-    raise not_built()
+    A helper's credit sale to them is then held as `unknown_customer` (contract 4).
+
+    A name that is already this shop's customer returns that customer with `is_new: false`, so a repeat
+    call never makes a second one.
+    """
+    added = customers.add_customer(session, member.shop_id, body.name, member.user_id)
+    return t.CustomerOut(
+        id=added.customer.id,
+        name=added.customer.name,
+        due=money_str(added.due),
+        credit_limit=money_str(added.customer.credit_limit),
+        is_new=added.is_new,
+    )
 
 
 @router.post(
@@ -115,9 +148,14 @@ async def add_customer(body: t.AddCustomerIn, member: WorkerMember):
     response_model=t.CalculateTotalOut,
     responses=errors(**_WORKER, _404="unknown_product"),
 )
-async def calculate_total(body: t.CalculateTotalIn, member: WorkerMember):
-    """Prices every line and the total, half-up to paise. The model never does this arithmetic."""
-    raise not_built()
+def calculate_total(body: t.CalculateTotalIn, member: WorkerMember, session: SessionDep):
+    """Prices every line and the total, half-up to paise. The model never does this arithmetic.
+
+    List prices come from the shop's products; a spoken `unit_price` replaces it for that line (Q5).
+    Lines keep the order they came in. Saves nothing.
+    """
+    priced = _priced(session, member.shop_id, body.items)
+    return t.CalculateTotalOut(items=_priced_items(priced), total=money_str(priced.total))
 
 
 @router.post(

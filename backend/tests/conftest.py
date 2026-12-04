@@ -36,8 +36,9 @@ def seeded(db_url):
 
     maker = db.sessions(db_url)
     with maker.begin() as session:
-        # Reset keeps accounts on purpose (a helper stays joined); each test starts with none.
-        session.execute(text("TRUNCATE users CASCADE"))
+        # Reset keeps accounts on purpose (a helper stays joined), and shops; each test starts with
+        # neither, so a second shop or a user made by one test never leaks into the next.
+        session.execute(text("TRUNCATE users, shops CASCADE"))
         seed.reset(session, seed.read_seed())
     with maker() as session:
         yield session
@@ -113,6 +114,8 @@ def api(seeded, db_url, monkeypatch):
     client.calls = calls
     client.db = maker
     client.call = lambda *args, **kwargs: call(client, *args, **kwargs)
+    # A tool call from the worker, acting for Ramu (the helper) unless another user is given.
+    client.tool = lambda name, body, user="uid-ramu": call(client, "POST", f"/tools/{name}", body, "worker", {"X-VV-User": user})
     yield client
     app.dependency_overrides.clear()
 

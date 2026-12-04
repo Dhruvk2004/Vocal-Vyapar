@@ -82,7 +82,7 @@ def test_the_role_comes_from_the_membership_not_the_request(api):
 
 def test_the_worker_acts_as_the_person_in_the_room(api):
     response = call(api, "POST", "/tools/calculate_total", SALE, "worker", {"X-VV-User": "uid-ramu"})
-    assert response.status_code == 501
+    assert response.status_code == 200
 
 
 @pytest.mark.parametrize("token", [None, "forged", "ramu"])
@@ -99,7 +99,7 @@ def test_the_worker_cannot_act_for_someone_without_a_shop(api, user):
 
 def test_the_dev_setting_skips_the_worker_token(api, monkeypatch):
     monkeypatch.setattr(settings, "worker_auth_dev", True)
-    assert call(api, "POST", "/tools/calculate_total", SALE, None, {"X-VV-User": "uid-ramu"}).status_code == 501
+    assert call(api, "POST", "/tools/calculate_total", SALE, None, {"X-VV-User": "uid-ramu"}).status_code == 200
     assert api.calls["worker"] == 0
 
 
