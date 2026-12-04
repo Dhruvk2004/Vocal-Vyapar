@@ -6,7 +6,7 @@ and that spec is contract 2. Every route answers 501 `not_built` until its PR la
 from fastapi import APIRouter, HTTPException
 from sqlalchemy import select
 
-from app import customers, pricing
+from app import customers, pricing, rules
 from app.deps import SessionDep, WorkerMember
 from app.lookup import best_matches
 from app.models import Customer, CustomerAlias, Product, ProductAlias, customer_dues, product_stock
@@ -31,6 +31,8 @@ TOOL_NAMES = (
 
 _WORKER = {"_401": "unauthenticated", "_403": "not_member"}
 UNKNOWN_PRODUCT = HTTPException(status_code=404, detail="unknown_product")
+UNKNOWN_CUSTOMER = HTTPException(status_code=404, detail="unknown_customer")
+CREDIT_NEEDS_CUSTOMER = HTTPException(status_code=422, detail="credit_needs_customer")
 
 
 def _priced(session, shop_id: str, items) -> pricing.Priced:
@@ -163,9 +165,37 @@ def calculate_total(body: t.CalculateTotalIn, member: WorkerMember, session: Ses
     response_model=t.CheckRulesOut,
     responses=errors(**_WORKER, _404="unknown_customer | unknown_product", _422="credit_needs_customer"),
 )
-async def check_rules(body: t.CheckRulesIn, member: WorkerMember):
-    """What would happen if this sale were saved now: held for the owner, or saved with warnings."""
-    raise not_built()
+def check_rules(body: t.CheckRulesIn, member: WorkerMember, session: SessionDep):
+    """What would happen if this sale were saved now: held for the owner, or saved with warnings.
+
+    The rules are in app/rules.py. A helper's rule break holds the sale (`needs_approval`, `reasons`); the
+    owner's comes back as a warning (Q9). Every number the agent says is here: total, due after, limit,
+    over by. Saves nothing.
+    """
+    try:
+        verdict = rules.evaluate(
+            session,
+            shop_id=member.shop_id,
+            role=member.role,
+            customer_id=body.customer_id,
+            items=body.items,
+            payment=body.payment,
+        )
+    except pricing.UnknownProduct:
+        raise UNKNOWN_PRODUCT from None
+    except rules.UnknownCustomer:
+        raise UNKNOWN_CUSTOMER from None
+    except rules.CreditNeedsCustomer:
+        raise CREDIT_NEEDS_CUSTOMER from None
+    return t.CheckRulesOut(
+        needs_approval=verdict.needs_approval,
+        reasons=verdict.reasons,
+        warnings=[t.RuleWarning(code=w.code, message=w.message) for w in verdict.warnings],
+        total=money_str(verdict.total),
+        due_after=money_str(verdict.due_after) if verdict.due_after is not None else None,
+        credit_limit=money_str(verdict.credit_limit) if verdict.credit_limit is not None else None,
+        over_by=money_str(verdict.over_by) if verdict.over_by is not None else None,
+    )
 
 
 @router.post(
