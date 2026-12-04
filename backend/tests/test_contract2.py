@@ -51,6 +51,7 @@ BUILT = {
     ("POST", "/tools/lookup_customer"), ("POST", "/tools/lookup_product"),
     ("POST", "/tools/calculate_total"), ("POST", "/tools/add_customer"), ("POST", "/tools/check_rules"),
     ("POST", "/tools/commit"), ("POST", "/tools/record_payment"), ("POST", "/tools/restock"),
+    ("POST", "/tools/undo_last"), ("POST", "/tools/show_bill"),
 }
 
 # Every field that carries money, by name. A new money field must be added here.

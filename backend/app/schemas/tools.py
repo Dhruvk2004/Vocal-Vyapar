@@ -242,7 +242,8 @@ class RestockOut(Strict):
 
 
 class UndoLastIn(Strict):
-    """Undoes the caller's own latest saved entry from today, India time (Q7)."""
+    """Undoes the caller's own latest entry from today, India time (R26). Sent again, it returns the same
+    undo: an older entry is never undone."""
 
     model_config = ConfigDict(json_schema_extra={"examples": [{}]})
 
@@ -257,7 +258,9 @@ class UndoLastOut(Strict):
 class ShowBillIn(Strict):
     model_config = ConfigDict(json_schema_extra={"examples": [{}]})
 
-    txn_id: Id | None = Field(default=None, description="Defaults to the caller's latest saved sale today.")
+    txn_id: Id | None = Field(
+        default=None, description="A sale from the caller's shop. Defaults to the caller's latest sale today; never an undone one."
+    )
 
 
 class ShowBillOut(Strict):

@@ -1,7 +1,7 @@
 """Tool endpoints the agent worker calls (contract 2, owner: Khushbu).
 
 The request and answer models live in app/schemas/tools.py; FastAPI publishes them at /openapi.json,
-and that spec is contract 2. Every route answers 501 `not_built` until its PR lands.
+and that spec is contract 2. All 10 tools are built (P3).
 """
 from fastapi import APIRouter, HTTPException
 from sqlalchemy import select
@@ -11,7 +11,7 @@ from app.deps import SessionDep, WorkerMember
 from app.lookup import best_matches
 from app.models import Customer, CustomerAlias, Product, ProductAlias, customer_dues, product_stock
 from app.money import money_str, to_money
-from app.routers._stub import errors, not_built
+from app.routers._stub import errors
 from app.schemas import tools as t
 
 router = APIRouter(prefix="/tools", tags=["tools"])
@@ -36,6 +36,9 @@ CREDIT_NEEDS_CUSTOMER = HTTPException(status_code=422, detail="credit_needs_cust
 CONFIRM_DUPLICATE = HTTPException(status_code=409, detail="confirm_duplicate")
 DRAFT_ID_USED = HTTPException(status_code=409, detail="draft_id_used")
 AMOUNT_NOT_POSITIVE = HTTPException(status_code=422, detail="amount_not_positive")
+NOTHING_TO_UNDO = HTTPException(status_code=404, detail="nothing_to_undo")
+APPROVAL_PENDING = HTTPException(status_code=409, detail="approval_pending")
+NOT_FOUND = HTTPException(status_code=404, detail="not_found")
 
 
 def _priced(session, shop_id: str, items) -> pricing.Priced:
@@ -318,13 +321,46 @@ def restock(body: t.RestockIn, member: WorkerMember, session: SessionDep):
     )
 
 
-@router.post("/undo_last", response_model=t.UndoLastOut, responses=errors(**_WORKER, _404="nothing_to_undo"))
-async def undo_last(body: t.UndoLastIn, member: WorkerMember):
-    """Writes a reversal of the caller's own latest saved entry from today (D3, Q7)."""
-    raise not_built()
+@router.post(
+    "/undo_last",
+    response_model=t.UndoLastOut,
+    responses=errors(**_WORKER, _404="nothing_to_undo", _409="approval_pending"),
+)
+def undo_last(body: t.UndoLastIn, member: WorkerMember, session: SessionDep):
+    """Writes a reversal of the caller's own latest entry from today, India time (D3, R26): a sale, payment
+    or restock. Nothing is deleted; stock and dues go back to what they were.
+
+    Sent again it returns the same undo and reverses nothing more, so a retry is safe; an older entry is never
+    undone. 409 `approval_pending`: the caller's latest sale is still waiting for the owner. 404
+    `nothing_to_undo`: nothing of the caller's today, or their latest sale was rejected or expired.
+    """
+    try:
+        undone = ledger.undo_last(session, shop_id=member.shop_id, user_id=member.user_id)
+    except ledger.NothingToUndo:
+        raise NOTHING_TO_UNDO from None
+    except ledger.ApprovalPending:
+        raise APPROVAL_PENDING from None
+    return t.UndoLastOut(
+        txn_id=undone.original.id,
+        reversal_txn_id=undone.reversal.id,
+        kind=undone.original.kind,
+        total=money_str(undone.original.total),
+    )
 
 
 @router.post("/show_bill", response_model=t.ShowBillOut, responses=errors(**_WORKER, _404="not_found"))
-async def show_bill(body: t.ShowBillIn, member: WorkerMember):
-    """What the agent says when asked for the bill."""
-    raise not_built()
+def show_bill(body: t.ShowBillIn, member: WorkerMember, session: SessionDep):
+    """What the agent says when asked for the bill: the sale `txn_id` from the caller's shop, or else the
+    caller's latest sale today, with the customer's due now. An undone sale, a payment or a restock is 404
+    `not_found`. Saves nothing.
+    """
+    found = ledger.latest_bill(session, shop_id=member.shop_id, user_id=member.user_id, txn_id=body.txn_id)
+    if found is None:
+        raise NOT_FOUND
+    return t.ShowBillOut(
+        txn_id=found.txn.id,
+        total=money_str(found.txn.total),
+        payment=found.txn.payment,
+        customer=found.customer,
+        total_due=money_str(found.total_due) if found.total_due is not None else None,
+    )

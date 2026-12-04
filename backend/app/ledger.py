@@ -15,6 +15,14 @@
 - a restock is a `restock` entry with a line and a stock move of plus the qty per item. No buy price is kept,
   so its lines and total are 0.00.
 
+`undo_last` (D3, R26) writes a reversal of the caller's own latest entry from today (India day): a
+`reversal` entry that cancels every stock and credit move of the original. Nothing is ever deleted. "Latest"
+is the latest even once undone, so a retry gets the same undo back instead of undoing an older entry too.
+A helper whose latest sale is still waiting for the owner gets ApprovalPending; after a rejected or expired
+one there is nothing to undo.
+
+`latest_bill` finds a saved sale, not undone, for the agent to read out.
+
 A `draft_id` names one entry of one kind. Sent again for the same kind it returns the first answer; sent for
 another kind (a sale's `draft_id` as a payment, say) it raises DraftUsed and saves nothing.
 """
@@ -24,12 +32,12 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import select
+from sqlalchemy import exists, select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from app import rules
-from app.models import Approval, CreditMove, Product, StockMove, Txn, TxnLine, customer_dues, product_stock
+from app.models import Approval, CreditMove, Customer, Product, StockMove, Txn, TxnLine, customer_dues, product_stock
 from app.money import to_money
 from app.pricing import Line, UnknownProduct
 
@@ -39,6 +47,11 @@ INDIA = ZoneInfo("Asia/Kolkata")  # every time on the wire carries +05:30 (contr
 
 def india_time(moment: datetime) -> datetime:
     return moment.astimezone(INDIA)
+
+
+def india_today_start() -> datetime:
+    """Midnight at the start of today in India: "today" is always the India day (R26)."""
+    return datetime.now(INDIA).replace(hour=0, minute=0, second=0, microsecond=0)
 
 
 class ConfirmDuplicate(Exception):
@@ -51,6 +64,14 @@ class DraftUsed(Exception):
 
 class AmountNotPositive(Exception):
     """A payment of 0.00."""
+
+
+class NothingToUndo(Exception):
+    """No entry of the caller's today, or their latest sale was never saved (rejected or expired)."""
+
+
+class ApprovalPending(Exception):
+    """The caller's latest sale is still waiting for the owner: it isn't in the ledger to undo."""
 
 
 @dataclass(frozen=True)
@@ -84,6 +105,19 @@ class RestockedLine:
 class SavedRestock:
     txn: Txn
     items: list[RestockedLine]
+
+
+@dataclass(frozen=True)
+class Undone:
+    original: Txn
+    reversal: Txn
+
+
+@dataclass(frozen=True)
+class Bill:
+    txn: Txn
+    customer: str | None
+    total_due: Decimal | None
 
 
 def _txn_id() -> str:
@@ -371,3 +405,102 @@ def restock(session: Session, *, shop_id: str, user_id: str, draft_id: str, item
             raise
         return first
     return SavedRestock(txn, _with_stock(session, [(item.product_id, names[item.product_id], item.qty) for item in items]))
+
+
+# ---- undo -------------------------------------------------------------------------------------------
+
+UNDOABLE = ("sale", "payment", "restock")
+
+
+def _reversal_of(session: Session, txn_id: str) -> Txn | None:
+    return session.scalar(select(Txn).where(Txn.reverses_txn_id == txn_id))
+
+
+def _latest_of_callers(session: Session, shop_id: str, user_id: str) -> Txn | Approval | None:
+    """The caller's latest entry today, or their later sale that never reached the ledger."""
+    since = india_today_start()
+    txn = session.scalar(
+        select(Txn)
+        .where(Txn.shop_id == shop_id, Txn.entered_by == user_id, Txn.kind.in_(UNDOABLE), Txn.at >= since)
+        .order_by(Txn.at.desc(), Txn.id.desc())
+        .limit(1)
+    )
+    held = session.scalar(
+        select(Approval)
+        .where(
+            Approval.shop_id == shop_id,
+            Approval.helper_id == user_id,
+            Approval.status != "approved",  # an approved sale is in the ledger as the helper's own entry
+            Approval.held_at >= since,
+        )
+        .order_by(Approval.held_at.desc())
+        .limit(1)
+    )
+    if held is not None and (txn is None or held.held_at > txn.at):
+        return held
+    return txn
+
+
+def undo_last(session: Session, *, shop_id: str, user_id: str) -> Undone:
+    """Raises NothingToUndo or ApprovalPending."""
+    latest = _latest_of_callers(session, shop_id, user_id)
+    if latest is None:
+        raise NothingToUndo
+    if isinstance(latest, Approval):
+        if latest.status == "pending" and latest.expires_at > datetime.now(timezone.utc):
+            raise ApprovalPending
+        raise NothingToUndo
+    earlier = _reversal_of(session, latest.id)
+    if earlier is not None:
+        return Undone(latest, earlier)
+    try:
+        reversal = Txn(
+            id=_txn_id(),
+            shop_id=shop_id,
+            kind="reversal",
+            customer_id=latest.customer_id,
+            payment=latest.payment,
+            total=latest.total,
+            entered_by=user_id,
+            reverses_txn_id=latest.id,
+        )
+        session.add(reversal)
+        session.flush()
+        for product_id, delta in session.execute(
+            select(StockMove.product_id, StockMove.delta).where(StockMove.txn_id == latest.id)
+        ):
+            session.add(StockMove(txn_id=reversal.id, product_id=product_id, delta=-delta))
+        for customer_id, delta in session.execute(
+            select(CreditMove.customer_id, CreditMove.delta).where(CreditMove.txn_id == latest.id)
+        ):
+            session.add(CreditMove(txn_id=reversal.id, customer_id=customer_id, delta=-delta))
+        session.commit()
+    except IntegrityError:  # two undos at once: an entry is reversed at most once (reverses_txn_id is unique)
+        session.rollback()
+        first = _reversal_of(session, latest.id)
+        if first is None:
+            raise
+        return Undone(latest, first)
+    return Undone(latest, reversal)
+
+
+# ---- bill -------------------------------------------------------------------------------------------
+
+
+def latest_bill(session: Session, *, shop_id: str, user_id: str, txn_id: str | None) -> Bill | None:
+    """The sale `txn_id` from the caller's shop, or else the caller's latest sale today; never an undone one."""
+    reversal = aliased(Txn)
+    query = select(Txn).where(
+        Txn.shop_id == shop_id,
+        Txn.kind == "sale",
+        ~exists().where(reversal.reverses_txn_id == Txn.id),
+    )
+    if txn_id is not None:
+        query = query.where(Txn.id == txn_id)
+    else:
+        query = query.where(Txn.entered_by == user_id, Txn.at >= india_today_start())
+    txn = session.scalar(query.order_by(Txn.at.desc(), Txn.id.desc()).limit(1))
+    if txn is None:
+        return None
+    name = session.scalar(select(Customer.name).where(Customer.id == txn.customer_id)) if txn.customer_id else None
+    return Bill(txn, name, due_of(session, txn.customer_id))
