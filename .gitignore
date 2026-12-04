@@ -6,6 +6,8 @@
 google-services.json
 GoogleService-Info.plist
 firebase_options.dart
+# Firebase web app config for --dart-define-from-file (same rule as google-services.json)
+firebase_web.json
 
 # Python
 .venv/
