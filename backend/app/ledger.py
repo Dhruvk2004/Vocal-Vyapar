@@ -84,6 +84,7 @@ class SavedSale:
 @dataclass(frozen=True)
 class HeldSale:
     approval: Approval
+    new: bool = False  # held by this call, so the owner gets a push; a repeat of the draft is not
 
 
 @dataclass(frozen=True)
@@ -265,7 +266,7 @@ def commit_sale(
             )
             session.add(approval)
             session.commit()
-            return HeldSale(approval)
+            return HeldSale(approval, new=True)
         txn = write_sale(
             session,
             shop_id=shop_id,
