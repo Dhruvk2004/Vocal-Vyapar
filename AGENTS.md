@@ -211,7 +211,7 @@ each run **quiet and with shop noise played from a speaker**, by everyone, every
 - [ ] Read-only screens (dues, stock, bill) from Ledger API read endpoints
 - [ ] `context/test-scenarios.md`: first draft of the scenario list (languages, barge-in, noise, approval, undo,
       new customer, yes/no in every language) **[J1–J4]**
-- [ ] Prototype-stage judging criteria: check the hackathon page and update `README.md` (R20)
+- [x] Prototype-stage judging criteria: check the hackathon page and update `README.md` (R20)
 - [ ] Shop-noise audio for testing and the video (a real counter recording or a noise track played from a speaker) **[J3]**
 - [ ] Demo video, 1–2 min, recorded live, not staged: a sale in Hindi, a switch to Tamil or Telugu, a barge-in during
       the read-back, shop noise playing throughout, reply times visible on screen **[J1–J4]**
