@@ -4,8 +4,12 @@ The request and answer models live in app/schemas/tools.py; FastAPI publishes th
 and that spec is contract 2. Every route answers 501 `not_built` until its PR lands.
 """
 from fastapi import APIRouter
+from sqlalchemy import select
 
-from app.deps import WorkerMember
+from app.deps import SessionDep, WorkerMember
+from app.lookup import best_matches
+from app.models import Customer, CustomerAlias, Product, ProductAlias, customer_dues, product_stock
+from app.money import money_str
 from app.routers._stub import errors, not_built
 from app.schemas import tools as t
 
@@ -28,15 +32,75 @@ _WORKER = {"_401": "unauthenticated", "_403": "not_member"}
 
 
 @router.post("/lookup_customer", response_model=t.LookupCustomerOut, responses=errors(**_WORKER))
-async def lookup_customer(body: t.LookupCustomerIn, member: WorkerMember):
-    """Customers whose name or alias (Latin, Devanagari, Tamil, Telugu) is close to the spoken name."""
-    raise not_built()
+def lookup_customer(body: t.LookupCustomerIn, member: WorkerMember, session: SessionDep):
+    """Customers whose name or alias (Latin, Devanagari, Tamil, Telugu) is close to the spoken name.
+
+    Up to 3, best first, only from the caller's shop. `confident` is true for one clear match; otherwise
+    the agent asks between them (app/lookup.py). Empty when nobody is close: the agent may offer
+    add_customer (R17).
+    """
+    aliases = session.execute(
+        select(CustomerAlias.customer_id, CustomerAlias.alias).where(CustomerAlias.shop_id == member.shop_id)
+    ).all()
+    hits = best_matches(body.name, aliases)
+    if not hits:
+        return t.LookupCustomerOut(matches=[])
+    rows = {
+        c.id: (c, due)
+        for c, due in session.execute(
+            select(Customer, customer_dues.c.due)
+            .join(customer_dues, customer_dues.c.customer_id == Customer.id)
+            .where(Customer.id.in_([h.id for h in hits]), Customer.shop_id == member.shop_id)
+        ).all()
+    }
+    return t.LookupCustomerOut(
+        matches=[
+            t.CustomerMatch(
+                id=h.id,
+                name=rows[h.id][0].name,
+                due=money_str(rows[h.id][1]),
+                credit_limit=money_str(rows[h.id][0].credit_limit),
+                confident=h.confident,
+            )
+            for h in hits
+        ]
+    )
 
 
 @router.post("/lookup_product", response_model=t.LookupProductOut, responses=errors(**_WORKER))
-async def lookup_product(body: t.LookupProductIn, member: WorkerMember):
-    """Products for each spoken name, with list price and stock left."""
-    raise not_built()
+def lookup_product(body: t.LookupProductIn, member: WorkerMember, session: SessionDep):
+    """Products for each spoken name, with list price and stock left: one result per name, in order."""
+    aliases = session.execute(
+        select(ProductAlias.product_id, ProductAlias.alias).where(ProductAlias.shop_id == member.shop_id)
+    ).all()
+    found = [best_matches(name, aliases) for name in body.names]
+    ids = {h.id for hits in found for h in hits}
+    rows = {
+        p.id: (p, stock)
+        for p, stock in session.execute(
+            select(Product, product_stock.c.stock)
+            .join(product_stock, product_stock.c.product_id == Product.id)
+            .where(Product.id.in_(ids), Product.shop_id == member.shop_id)
+        ).all()
+    } if ids else {}
+    return t.LookupProductOut(
+        results=[
+            t.ProductResult(
+                query=name,
+                matches=[
+                    t.ProductMatch(
+                        product_id=h.id,
+                        name=rows[h.id][0].name,
+                        unit_price=money_str(rows[h.id][0].unit_price),
+                        stock_left=rows[h.id][1],
+                        confident=h.confident,
+                    )
+                    for h in hits
+                ],
+            )
+            for name, hits in zip(body.names, found, strict=True)
+        ]
+    )
 
 
 @router.post("/add_customer", response_model=t.CustomerOut, responses=errors(**_WORKER))

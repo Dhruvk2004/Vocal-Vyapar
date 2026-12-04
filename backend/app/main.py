@@ -3,7 +3,10 @@
 /openapi.json is contract 2: the tools the worker calls, the routes the app calls, every request
 and answer field, and the error codes.
 """
-from fastapi import FastAPI
+import logging
+import time
+
+from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from app import db
@@ -20,6 +23,28 @@ app = FastAPI(
         'Errors are `{"detail": "<code>"}`. Shop and role always come from the caller\'s membership.'
     ),
 )
+log = logging.getLogger("vv.requests")
+if not log.handlers:
+    _handler = logging.StreamHandler()
+    _handler.setFormatter(logging.Formatter("%(message)s"))
+    log.addHandler(_handler)
+    log.setLevel(logging.INFO)
+    log.propagate = False
+
+
+@app.middleware("http")
+async def time_each_request(request: Request, call_next):
+    """`Server-Timing: app;dur=<ms>` on every answer and one log line per request (J4), so the worker's
+    latency summary can tell tool time from Gemini time. Logs the path and status only: never headers,
+    bodies or query strings (tokens, names)."""
+    started = time.perf_counter()
+    response = await call_next(request)
+    ms = (time.perf_counter() - started) * 1000
+    response.headers["Server-Timing"] = f"app;dur={ms:.1f}"
+    log.info("%s %s %s %.1fms", request.method, request.url.path, response.status_code, ms)
+    return response
+
+
 app.include_router(account.router)
 app.include_router(tools.router)
 app.include_router(reads.router)
