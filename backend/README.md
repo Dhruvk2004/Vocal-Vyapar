@@ -52,6 +52,33 @@ PostgreSQL 16. Locally: `brew install postgresql@16`, `brew services start postg
 - **Held sales** wait on their `approvals` row and reach the ledger only when the owner approves.
 - **Reset** keeps accounts, memberships and push devices, so a helper who joined stays joined.
 
+## Deploy (Cloud Run, asia-south1)
+Live: **`LEDGER_API_URL` = https://ledger-api-266890120862.asia-south1.run.app** (`/health` checks the database too,
+`/docs` shows contract 2). Project `vocalvyapar`, service account `ledger-api@`, Cloud SQL `vv-ledger`.
+
+From the repo root (Cloud Build uploads only what `backend/.gcloudignore` lets through, about 24 files):
+```bash
+IMG=asia-south1-docker.pkg.dev/vocalvyapar/vocal-vyapar/ledger-api:$(git rev-parse --short HEAD)
+gcloud builds submit --config backend/cloudbuild.yaml --ignore-file backend/.gcloudignore --substitutions _IMAGE=$IMG .
+gcloud run deploy ledger-api --region asia-south1 --image $IMG                 # keeps every setting below
+gcloud run jobs update ledger-seed --region asia-south1 --image $IMG
+```
+
+The demo shop on Cloud SQL (`ledger-seed` job, same image):
+```bash
+gcloud run jobs execute ledger-seed --region asia-south1 --wait                                   # load: once
+gcloud run jobs execute ledger-seed --region asia-south1 --wait --args=-m,app.seed,reset          # before every take
+```
+
+What the service runs with (set once in PR 7; `gcloud run services describe ledger-api` shows them):
+- `DATABASE_URL=postgresql+psycopg://ledger@/vocal_vyapar?host=/cloudsql/vocalvyapar:asia-south1:vv-ledger`, no
+  password in it. When setting it with `--set-env-vars`, start the value with `^|^` (the address contains `@` and `,`).
+- From Secret Manager: `DB_PASSWORD` (`ledger-db-password`), `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`.
+- `WORKER_AUDIENCE` = the service URL above. `WORKER_SA_EMAIL` waits for the worker VM's service account; until
+  it is set, every tool call is 401.
+- `--allow-unauthenticated` (the code checks every caller), 0 to 1 instances, 1 CPU, 512 MiB. For the demo
+  recording: `gcloud run services update ledger-api --region asia-south1 --min-instances 1`, and back to 0 after.
+
 ## Test
 ```bash
 make backend-test

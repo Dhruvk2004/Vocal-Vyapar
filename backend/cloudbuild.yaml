@@ -1,0 +1,7 @@
+# Builds the Ledger API image from the repo root (see Dockerfile). Run from the repo root:
+#   gcloud builds submit --config backend/cloudbuild.yaml --ignore-file backend/.gcloudignore \
+#     --substitutions _IMAGE=asia-south1-docker.pkg.dev/vocalvyapar/vocal-vyapar/ledger-api:<git sha> .
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: ["build", "-f", "backend/Dockerfile", "-t", "${_IMAGE}", "."]
+images: ["${_IMAGE}"]

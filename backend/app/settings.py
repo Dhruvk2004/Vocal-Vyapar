@@ -13,6 +13,9 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     database_url: str = "postgresql+psycopg://localhost/vocal_vyapar"
+    # Cloud Run: DATABASE_URL has no password (the Cloud SQL socket is in ?host=), and DB_PASSWORD comes from
+    # the secret ledger-db-password, so the password never sits in a plain setting.
+    db_password: SecretStr | None = None
     demo_shop_id: str = "shop-demo"
     seed_path: str = str(_REPO / "contracts/seed/demo_shop.json")
 

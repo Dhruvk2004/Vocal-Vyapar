@@ -5,6 +5,7 @@ import sys
 from functools import lru_cache
 
 from sqlalchemy import Engine, create_engine, text
+from sqlalchemy.engine import URL, make_url
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.models import Base
@@ -44,9 +45,22 @@ _GUARDS = [
 ]
 
 
+def _default_url() -> URL:
+    url = make_url(settings.database_url)
+    if settings.db_password is not None:
+        url = url.set(password=settings.db_password.get_secret_value())
+    return url
+
+
 @lru_cache
 def engine(url: str | None = None) -> Engine:
-    return create_engine(url or settings.database_url, pool_pre_ping=True)
+    return create_engine(url or _default_url(), pool_pre_ping=True, pool_size=5, max_overflow=5)
+
+
+def ping() -> None:
+    """Raises if the database can't be reached (used by /health)."""
+    with engine().connect() as conn:
+        conn.execute(text("SELECT 1"))
 
 
 def sessions(url: str | None = None) -> sessionmaker[Session]:
