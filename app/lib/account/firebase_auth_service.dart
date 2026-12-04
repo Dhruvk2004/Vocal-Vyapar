@@ -2,6 +2,7 @@
 // and the controller are the same ones P1 tested on the fake. Email + password and Continue with
 // Google; the Firebase ID token goes on every Ledger API and token call (R4).
 import 'package:firebase_auth/firebase_auth.dart' as fb;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:google_sign_in/google_sign_in.dart';
 
 import 'auth_service.dart';
@@ -49,16 +50,31 @@ class GoogleSignInTokens implements GoogleIdTokens {
 }
 
 class FirebaseAuthService implements AuthService {
-  FirebaseAuthService({fb.FirebaseAuth? auth, GoogleIdTokens? google})
-    : _auth = auth ?? fb.FirebaseAuth.instance,
-      _google = google ?? GoogleSignInTokens();
+  FirebaseAuthService({
+    fb.FirebaseAuth? auth,
+    GoogleIdTokens? google,
+    this.web = kIsWeb,
+  }) : _auth = auth ?? fb.FirebaseAuth.instance,
+       _google = google ?? GoogleSignInTokens();
+
+  /// The web build: Continue with Google is Firebase's own popup, since the google_sign_in
+  /// plugin's sheet doesn't exist in a browser.
+  final bool web;
+
+  /// Codes Firebase gives when the user closes the Google popup or opens a second one.
+  static const _popupClosed = {
+    'popup-closed-by-user',
+    'cancelled-popup-request',
+    'user-cancelled',
+  };
 
   /// Waits for Firebase to restore a saved sign-in, so [currentUser] is right on the first read.
   static Future<FirebaseAuthService> restore({
     fb.FirebaseAuth? auth,
     GoogleIdTokens? google,
+    bool web = kIsWeb,
   }) async {
-    final service = FirebaseAuthService(auth: auth, google: google);
+    final service = FirebaseAuthService(auth: auth, google: google, web: web);
     await service._auth.authStateChanges().first;
     return service;
   }
@@ -111,7 +127,18 @@ class FirebaseAuthService implements AuthService {
       });
 
   @override
-  Future<AuthUser?> signInWithGoogle() => _guard(() async {
+  Future<AuthUser?> signInWithGoogle() => web ? _googlePopup() : _googleSheet();
+
+  Future<AuthUser?> _googlePopup() async {
+    try {
+      return _signedIn(await _auth.signInWithPopup(fb.GoogleAuthProvider()));
+    } on fb.FirebaseAuthException catch (e) {
+      if (_popupClosed.contains(e.code)) return null;
+      throw AuthException(e.code);
+    }
+  }
+
+  Future<AuthUser?> _googleSheet() => _guard(() async {
     final idToken = await _google.pick();
     if (idToken == null) return null;
     final credential = await _auth.signInWithCredential(
@@ -126,13 +153,18 @@ class FirebaseAuthService implements AuthService {
 
   @override
   Future<void> signOut() async {
-    // Forget the Google account too, so the next Continue with Google asks again.
+    // Forget the Google account too, so the next Continue with Google asks again. The web popup
+    // keeps no plugin state, so only Firebase signs out there.
+    if (!web) await _forgetGoogle();
+    await _auth.signOut();
+  }
+
+  Future<void> _forgetGoogle() async {
     try {
       await _google.signOut();
     } on Object {
       // Not signed in with Google, or the plugin is unavailable: Firebase sign-out still counts.
     }
-    await _auth.signOut();
   }
 
   /// Firebase refreshes the token itself when it is about to expire.

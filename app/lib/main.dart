@@ -4,6 +4,7 @@
 import 'dart:async';
 
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -20,6 +21,7 @@ import 'call/live_sitting.dart';
 import 'call/livekit_room_link.dart';
 import 'call/mic_permission.dart';
 import 'events/livekit_room_feed.dart';
+import 'language/browser_language_store.dart';
 import 'language/call_language.dart';
 import 'ledger/approvals.dart';
 import 'ledger/http_approvals.dart';
@@ -29,10 +31,12 @@ import 'ledger/sample_ledger.dart';
 import 'notify/approval_pushes.dart';
 import 'screens/account/account_gate.dart';
 import 'screens/home/home_screen.dart';
+import 'screens/phone_width.dart';
 import 'screens/language/language_picker_screen.dart';
 import 'state/call_controller.dart';
 import 'theme/font_licenses.dart';
 import 'theme/saaf_theme.dart';
+import 'web_firebase.dart';
 
 /// `--dart-define=FIREBASE_AUTH=true` signs in with Firebase (P2). Without it the app runs on the
 /// demo accounts, so replays and phone checks need no network.
@@ -50,8 +54,11 @@ const ledgerApiUrl = String.fromEnvironment('LEDGER_API_URL');
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   registerFontLicenses();
+  // A phone keeps the starting language in a file; a browser in localStorage (S31).
   final languages = LanguageController(
-    FileLanguageStore(getApplicationSupportDirectory),
+    kIsWeb
+        ? browserLanguageStore()
+        : FileLanguageStore(getApplicationSupportDirectory),
   )..load();
   final AuthService auth;
   final AccountApi api;
@@ -60,7 +67,8 @@ Future<void> main() async {
   ApprovalPushes? pushes;
   if (useFirebaseAuth) {
     // Reads android/app/google-services.json (gitignored) through the google-services plugin.
-    await Firebase.initializeApp();
+    // google-services.json on Android; the web app's options in a browser (web_firebase.dart).
+    await Firebase.initializeApp(options: webFirebaseOptions());
     final firebase = await FirebaseAuthService.restore();
     auth = firebase;
     if (ledgerApiUrl.isNotEmpty) {
@@ -89,7 +97,8 @@ Future<void> main() async {
       );
     }
   }
-  if (useFirebaseAuth) {
+  // No push in the browser: a held sale still opens from the owner's Today list (approval_id).
+  if (useFirebaseAuth && !kIsWeb) {
     final http = ledger;
     pushes = FcmApprovalPushes.firebase(
       // No Ledger API yet: nothing to register with, but taps still open the approval.
@@ -177,6 +186,9 @@ class VocalVyaparApp extends StatelessWidget {
       title: 'Vocal Vyapar',
       debugShowCheckedModeBanner: false,
       theme: buildSaafTheme(),
+      builder: kIsWeb
+          ? (context, child) => PhoneWidth(child: child ?? const SizedBox())
+          : null,
       home: AccountGate(
         account: account,
         demoHint: demoHint,

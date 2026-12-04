@@ -41,6 +41,7 @@ class _Tokens implements GoogleIdTokens {
 void main() {
   setUpAll(() {
     registerFallbackValue(fb.GoogleAuthProvider.credential(idToken: 'x'));
+    registerFallbackValue(fb.GoogleAuthProvider());
   });
 
   late _Auth auth;
@@ -246,6 +247,60 @@ void main() {
           isA<AuthException>().having((e) => e.code, 'code', 'user-disabled'),
         ),
       );
+    });
+  });
+
+  group('Continue with Google on the web: Firebase\'s popup', () {
+    late FirebaseAuthService webService;
+
+    setUp(() {
+      webService = FirebaseAuthService(auth: auth, google: google, web: true);
+    });
+
+    test('the popup signs in; the plugin sheet is never used', () async {
+      when(
+        () => auth.signInWithPopup(any()),
+      ).thenAnswer((_) async => credentialFor(user('uid-w', 'shop@gmail.com')));
+      google.token = null; // the sheet would say "closed"
+      final signedIn = await webService.signInWithGoogle();
+      expect(signedIn!.uid, 'uid-w');
+      final provider =
+          verify(() => auth.signInWithPopup(captureAny())).captured.single
+              as fb.GoogleAuthProvider;
+      expect(provider.providerId, 'google.com');
+      verifyNever(() => auth.signInWithCredential(any()));
+    });
+
+    for (final code in [
+      'popup-closed-by-user',
+      'cancelled-popup-request',
+      'user-cancelled',
+    ]) {
+      test('$code is no sign-in and no error', () async {
+        when(
+          () => auth.signInWithPopup(any()),
+        ).thenThrow(fb.FirebaseAuthException(code: code));
+        expect(await webService.signInWithGoogle(), isNull);
+      });
+    }
+
+    test('a blocked popup keeps its code', () async {
+      when(
+        () => auth.signInWithPopup(any()),
+      ).thenThrow(fb.FirebaseAuthException(code: 'popup-blocked'));
+      await expectLater(
+        webService.signInWithGoogle(),
+        throwsA(
+          isA<AuthException>().having((e) => e.code, 'code', 'popup-blocked'),
+        ),
+      );
+    });
+
+    test('sign-out is Firebase only, no plugin call', () async {
+      when(() => auth.signOut()).thenAnswer((_) async {});
+      await webService.signOut();
+      expect(google.signOuts, 0);
+      verify(() => auth.signOut()).called(1);
     });
   });
 

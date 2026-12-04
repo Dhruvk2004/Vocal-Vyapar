@@ -50,6 +50,8 @@ class AuthException implements Exception {
     'too-many-requests' => 'Too many tries. Wait a minute and try again.',
     'network-request-failed' =>
       'No internet. Check the connection and try again.',
+    'popup-blocked' =>
+      'The browser blocked the Google window. Allow pop-ups for this site and try again.',
     _ => 'Couldn’t sign in. Try again.',
   };
 
