@@ -1,0 +1,68 @@
+"""Unit tests for contract-2 worker authentication and transport."""
+
+import asyncio
+import base64
+import json
+
+import httpx
+import pytest
+
+from vv_agent.ledger import GoogleIdTokenProvider, LedgerApiError, LedgerClient
+
+
+def _token(expiry: int) -> str:
+    payload = base64.urlsafe_b64encode(json.dumps({"exp": expiry}).encode()).decode().rstrip("=")
+    return f"header.{payload}.signature"
+
+
+def test_google_id_token_is_cached_until_near_expiry():
+    async def run() -> None:
+        calls: list[str] = []
+
+        def fetch(audience: str) -> str:
+            calls.append(audience)
+            return _token(3_600)
+
+        provider = GoogleIdTokenProvider("https://ledger.example", fetch=fetch, now=lambda: 1_000)
+
+        assert await provider() == _token(3_600)
+        assert await provider() == _token(3_600)
+        assert calls == ["https://ledger.example"]
+
+    asyncio.run(run())
+
+
+def test_post_tool_sends_worker_identity_headers_and_body():
+    async def run() -> None:
+        async def handler(request: httpx.Request) -> httpx.Response:
+            assert request.url == "https://ledger.example/tools/lookup_customer"
+            assert request.headers["Authorization"] == "Bearer vm-id-token"
+            assert request.headers["X-VV-User"] == "uid-ramu"
+            assert json.loads(request.content) == {"name": "Meena didi"}
+            return httpx.Response(200, json={"matches": []})
+
+        async def token() -> str:
+            return "vm-id-token"
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
+            ledger = LedgerClient("https://ledger.example/", "uid-ramu", token, client=http)
+            assert await ledger.post_tool("lookup_customer", {"name": "Meena didi"}) == {"matches": []}
+
+    asyncio.run(run())
+
+
+def test_post_tool_exposes_only_contract_error_code():
+    async def run() -> None:
+        async def handler(_: httpx.Request) -> httpx.Response:
+            return httpx.Response(409, json={"detail": "confirm_duplicate"})
+
+        async def token() -> str:
+            return "vm-id-token"
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
+            ledger = LedgerClient("https://ledger.example", "uid-ramu", token, client=http)
+            with pytest.raises(LedgerApiError, match="confirm_duplicate") as error:
+                await ledger.post_tool("commit", {"draft_id": "d-1"})
+            assert error.value.status_code == 409
+
+    asyncio.run(run())
