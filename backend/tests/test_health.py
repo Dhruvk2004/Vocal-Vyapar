@@ -31,3 +31,18 @@ def test_the_password_goes_into_the_url_from_its_own_setting(monkeypatch):
     url = db._default_url()
     assert (url.username, url.password, url.database, url.query["host"]) == ("ledger", "made-up", "vocal_vyapar", "/cloudsql/p:r:i")
     assert "made-up" not in repr(url)
+
+
+def test_every_answer_says_how_long_the_api_took(caplog):
+    import logging
+    import re
+
+    log = logging.getLogger("vv.requests")
+    log.addHandler(caplog.handler)
+    try:
+        response = client.get("/openapi.json?token=secret-looking")
+    finally:
+        log.removeHandler(caplog.handler)
+    assert re.fullmatch(r"app;dur=\d+\.\d", response.headers["Server-Timing"])
+    assert re.fullmatch(r"GET /openapi.json 200 \d+\.\dms", caplog.records[-1].getMessage())
+    assert "secret-looking" not in caplog.text
