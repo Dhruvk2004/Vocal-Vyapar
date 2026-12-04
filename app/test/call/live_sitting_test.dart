@@ -39,6 +39,7 @@ void main() {
   LiveSitting build({
     CallController? calls,
     Duration idleCheckEvery = const Duration(seconds: 1),
+    Duration agentWait = const Duration(seconds: 20),
     void Function(FakeLink)? linkSetUp,
   }) {
     final s = LiveSitting(
@@ -61,6 +62,7 @@ void main() {
       },
       calls: calls ?? CallController(),
       idleCheckEvery: idleCheckEvery,
+      agentWait: agentWait,
     );
     s.notices.stream.listen(notices.add);
     return s;
@@ -314,6 +316,41 @@ void main() {
         expect(sitting.phase, SittingPhase.idle);
       },
     );
+
+    test('no agent in the room within the wait: leaves and says so', () async {
+      final s = build(agentWait: const Duration(milliseconds: 100));
+      addTearDown(s.dispose);
+      await s.start();
+      expect(s.phase, SittingPhase.live);
+      expect(s.calls.state.status, SessionStatus.notJoined);
+
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      await pumpEventQueue();
+      expect(s.phase, SittingPhase.idle);
+      expect(links.last.calls.last, 'disconnect');
+      expect(notices, [noAgentNotice]);
+    });
+
+    test('the agent joining in time keeps the sitting', () async {
+      final s = build(agentWait: const Duration(milliseconds: 100));
+      addTearDown(s.dispose);
+      await s.start();
+      feeds.last.send(sale[0]); // session: ready
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      await pumpEventQueue();
+      expect(s.phase, SittingPhase.live);
+      expect(notices, isEmpty);
+    });
+
+    test('leaving before the wait ends: no notice later', () async {
+      final s = build(agentWait: const Duration(milliseconds: 100));
+      addTearDown(s.dispose);
+      await s.start();
+      await s.leave(LeaveReason.leftScreen);
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      await pumpEventQueue();
+      expect(notices, isEmpty);
+    });
 
     test('leaving the screen says nothing', () async {
       await goLive();
