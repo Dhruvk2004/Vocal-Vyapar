@@ -299,6 +299,7 @@ class EntryRow extends StatelessWidget {
     final undone = e.status == EntryStatus.undone;
     final (time, period) = clockParts(e.time);
     final status = _status(e.status);
+    final word = entryMoneyWord(e);
     final strong = undone ? SaafColors.textMuted : SaafColors.textStrong;
     return Container(
       constraints: const BoxConstraints(minHeight: 58),
@@ -337,17 +338,23 @@ class EntryRow extends StatelessWidget {
               children: [
                 Text.rich(
                   TextSpan(
-                    text: '${e.customer ?? 'Cash sale'} · ',
+                    text: entryWho(e),
                     children: [
-                      TextSpan(
-                        text: formatRupees(e.amount),
-                        style: TextStyle(
-                          decoration: undone
-                              ? TextDecoration.lineThrough
-                              : null,
+                      // A restock shows what came in instead of money.
+                      if (word == null)
+                        TextSpan(text: ' · ${entryItems(e)}')
+                      else ...[
+                        const TextSpan(text: ' · '),
+                        TextSpan(
+                          text: formatRupees(e.amount),
+                          style: TextStyle(
+                            decoration: undone
+                                ? TextDecoration.lineThrough
+                                : null,
+                          ),
                         ),
-                      ),
-                      TextSpan(text: ' ${e.payment.label.toLowerCase()}'),
+                        TextSpan(text: ' $word'),
+                      ],
                     ],
                   ),
                   maxLines: 2,
@@ -394,6 +401,13 @@ class EntryRow extends StatelessWidget {
     EntryStatus.rejected => const _Chip(
       text: 'Rejected',
       icon: Icons.close,
+      fg: SaafColors.redText,
+      bg: SaafColors.redTint,
+      iconColor: SaafColors.red,
+    ),
+    EntryStatus.expired => const _Chip(
+      text: 'No answer',
+      icon: Icons.timer_off_outlined,
       fg: SaafColors.redText,
       bg: SaafColors.redTint,
       iconColor: SaafColors.red,
@@ -627,8 +641,7 @@ class ApprovalBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final e = entry;
-    final sale =
-        '${e.customer ?? 'Cash sale'} · ${formatRupees(e.amount)} ${e.payment.label.toLowerCase()}';
+    final sale = [entryWho(e), ?entryMoney(e)].join(' · ');
     return Semantics(
       container: true,
       label: '${e.enteredBy} is asking: $sale',

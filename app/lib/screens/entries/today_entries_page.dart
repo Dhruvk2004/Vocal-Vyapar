@@ -113,7 +113,7 @@ class TodayEntriesPage extends StatelessWidget {
 }
 
 /// Only a saved sale has a bill: a held one isn't recorded yet, a rejected or undone one never was.
-bool hasBill(LedgerEntry e) => e.status == EntryStatus.saved;
+bool hasBill(LedgerEntry e) => e.hasBill;
 
 /// "6 saved · 1 waiting · 1 rejected · 1 undone": how many rows have each status (no money).
 String entryCounts(List<LedgerEntry> entries) {
@@ -123,6 +123,7 @@ String entryCounts(List<LedgerEntry> entries) {
       (EntryStatus.saved, 'saved'),
       (EntryStatus.pending, 'waiting'),
       (EntryStatus.rejected, 'rejected'),
+      (EntryStatus.expired, 'no answer'),
       (EntryStatus.undone, 'undone'),
     ])
       if (count(s) > 0) '${count(s)} $word',
@@ -158,7 +159,8 @@ class FullEntryRow extends StatelessWidget {
     final (time, period) = clockParts(e.time);
     final strike = undone ? TextDecoration.lineThrough : null;
     final strong = undone ? SaafColors.textMuted : SaafColors.textStrong;
-    final items = e.items.map((i) => '${i.name} × ${i.qty}').join(', ');
+    final items = entryItems(e);
+    final money = entryMoney(e);
     final (
       String status,
       IconData icon,
@@ -180,6 +182,12 @@ class FullEntryRow extends StatelessWidget {
       EntryStatus.rejected => (
         'Rejected',
         Icons.close,
+        SaafColors.redText,
+        SaafColors.redTint,
+      ),
+      EntryStatus.expired => (
+        'No answer',
+        Icons.timer_off_outlined,
         SaafColors.redText,
         SaafColors.redTint,
       ),
@@ -229,7 +237,7 @@ class FullEntryRow extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        e.customer ?? 'Cash sale',
+                        entryWho(e),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: SaafType.body.copyWith(
@@ -239,15 +247,16 @@ class FullEntryRow extends StatelessWidget {
                         ),
                       ),
                     ),
-                    Text(
-                      '${formatRupees(e.amount)} ${e.payment.label.toLowerCase()}',
-                      style: SaafType.body.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: strong,
-                        decoration: strike,
-                        fontFeatures: const [FontFeature.tabularFigures()],
+                    if (money != null)
+                      Text(
+                        money,
+                        style: SaafType.body.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: strong,
+                          decoration: strike,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
                       ),
-                    ),
                   ],
                 ),
                 Text(items, style: SaafType.meta.copyWith(decoration: strike)),
