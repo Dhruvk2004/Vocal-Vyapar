@@ -3,7 +3,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Path
 
-from app import approvals, ledger
+from app import approvals, ledger, today
 from app.deps import AppMember, ApprovalReader, Owner, SessionDep
 from app.money import money_str
 from app.routers._stub import errors, not_built
@@ -20,16 +20,44 @@ NOT_FOUND = HTTPException(status_code=404, detail="not_found")
 ALREADY_DECIDED = HTTPException(status_code=409, detail="already_decided")
 
 
-@router.get("/entries/today", response_model=r.EntriesToday, responses=errors(**_MEMBER, unbuilt=True))
-async def entries_today(member: AppMember):
-    """S03, S04, S29: a helper's own entries, or the whole shop's for the owner."""
-    raise not_built()
+@router.get("/entries/today", response_model=r.EntriesToday, responses=errors(**_MEMBER))
+def entries_today(member: AppMember, session: SessionDep):
+    """S03, S04, S29: a helper's own entries, or the whole shop's for the owner, newest first. "Today" is
+    the India day. Saved or undone sales, payments and restocks, and held sales that are pending (with
+    `approval_id`), rejected or expired; an approved one is listed once, as its sale (app/today.py)."""
+    rows = today.entries(session, shop_id=member.shop_id, user_id=member.user_id, role=member.role)
+    return r.EntriesToday(
+        entries=[
+            r.Entry(
+                id=row.id,
+                kind=row.kind,
+                time=row.time,
+                customer=row.customer,
+                items=[r.EntryItem(name=name, qty=qty) for name, qty in row.items],
+                amount=money_str(row.amount),
+                payment=row.payment,
+                entered_by=row.entered_by,
+                status=row.status,
+                approval_id=row.approval_id,
+            )
+            for row in rows
+        ]
+    )
 
 
-@router.get("/summary/today", response_model=r.SummaryToday, responses=errors(**_OWNER, unbuilt=True))
-async def summary_today(owner: Owner):
-    """S04 tiles, owner only."""
-    raise not_built()
+@router.get("/summary/today", response_model=r.SummaryToday, responses=errors(**_OWNER))
+def summary_today(owner: Owner, session: SessionDep):
+    """S04 tiles, owner only, from today's saved entries that aren't undone (gap 5): cash in drawer = cash
+    sales + payments, no opening float. Total due counts what customers owe; an advance is not a due."""
+    t = today.tiles(session, shop_id=owner.shop_id)
+    return r.SummaryToday(
+        sales_today=money_str(t.sales_today),
+        total_due=money_str(t.total_due),
+        customers_with_dues=t.customers_with_dues,
+        cash_in_drawer=money_str(t.cash_in_drawer),
+        credit_given=money_str(t.credit_given),
+        credit_repaid=money_str(t.credit_repaid),
+    )
 
 
 @router.get("/credit", response_model=r.CreditList, responses=errors(**_OWNER, unbuilt=True))
