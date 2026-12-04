@@ -1,11 +1,15 @@
 // The owner's Stock tab (S27): oversold and out first (red), then low (amber), then the rest; the
 // counts on top; quantities as sent with a real minus; an all-OK shop; a failed load and pull to
 // retry; and the new-stock mic.
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vocal_vyapar/ledger/ledger_reads.dart';
 import 'package:vocal_vyapar/ledger/read_loader.dart';
 import 'package:vocal_vyapar/ledger/sample_ledger.dart';
+import 'package:vocal_vyapar/screens/home/home_parts.dart';
 import 'package:vocal_vyapar/screens/stock/stock_tab.dart';
 import 'package:vocal_vyapar/theme/saaf_theme.dart';
 
@@ -64,7 +68,7 @@ void main() {
     expect(cards, ['Amul Taaza 500ml', 'Water bottle 1L', 'Maggi']);
     expect(find.text('Oversold · please recount'), findsOneWidget);
     expect(find.text('−1'), findsOneWidget, reason: 'a real minus sign');
-    expect(find.text('left · below 6'), findsNWidgets(2));
+    expect(find.text('Low · reorder at 6'), findsNWidgets(2));
     expect(find.text('All others OK'), findsOneWidget);
     for (final name in ['Parle-G', 'Rice 5 kg', 'Tata Namak 1kg', 'Lays']) {
       expect(find.text(name), findsOneWidget);
@@ -135,6 +139,27 @@ void main() {
 
     await pump(tester, () async => allOk);
     expect(find.textContaining('New stock?'), findsNothing);
+  });
+
+  testWidgets('the new-stock example names a seed product (contract 5)', (
+    tester,
+  ) async {
+    await pump(tester, () async => allOk, onSpeak: () {});
+    final seed =
+        jsonDecode(File('../contracts/seed/demo_shop.json').readAsStringSync())
+            as Map<String, dynamic>;
+    final aliases = [
+      for (final p in seed['products'] as List)
+        ...((p['aliases'] as Map)['latin'] as List).cast<String>(),
+    ];
+    final hint = tester
+        .widget<SayHint>(find.byType(SayHint))
+        .example
+        .toLowerCase();
+    final words = RegExp(
+      r'[a-z][a-z -]*[a-z]',
+    ).allMatches(hint).map((m) => m[0]!.replaceAll(RegExp(r'\s*aaye$'), ''));
+    expect(words.any(aliases.contains), isTrue, reason: hint);
   });
 
   testWidgets('fits a small phone', (tester) async {

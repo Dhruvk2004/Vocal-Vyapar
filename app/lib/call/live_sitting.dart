@@ -40,6 +40,7 @@ class LiveSitting extends ChangeNotifier {
     required this._feedFor,
     required this.calls,
     this.idleCheckEvery = const Duration(seconds: 1),
+    this.agentWait = const Duration(seconds: 20),
   }) {
     _room.addListener(_onRoom);
     calls.addListener(_onCalls);
@@ -53,6 +54,11 @@ class LiveSitting extends ChangeNotifier {
   final CallRoom _room;
   final RoomFeedFor _feedFor;
   final Duration idleCheckEvery;
+
+  /// How long the room may stay without the agent's first `session` event before the sitting
+  /// gives up and says so. Without it the counter said "Getting the agent ready…" forever when
+  /// no worker took the dispatch (phone run, 4 Dec).
+  final Duration agentWait;
 
   /// What the counter screen draws. Owned: disposed with the sitting.
   final CallController calls;
@@ -74,6 +80,7 @@ class LiveSitting extends ChangeNotifier {
   LiveEventSource? _source;
   StreamSubscription<Object?>? _feedSub;
   Timer? _idleTimer;
+  Timer? _agentTimer;
   int _attempt = 0;
   bool _disposed = false;
 
@@ -127,6 +134,7 @@ class LiveSitting extends ChangeNotifier {
         micMuted.value = _room.state.muted;
         calls.joined();
         _idleTimer = Timer.periodic(idleCheckEvery, (_) => _checkIdle());
+        _agentTimer = Timer(agentWait, _checkAgent);
         _setPhase(SittingPhase.live);
       case RoomPhase.micDenied:
         await _closeEvents();
@@ -154,6 +162,8 @@ class LiveSitting extends ChangeNotifier {
     final wasIn = _phase == SittingPhase.live;
     _idleTimer?.cancel();
     _idleTimer = null;
+    _agentTimer?.cancel();
+    _agentTimer = null;
     await _room.leave();
     await _closeEvents();
     if (_disposed) return;
@@ -199,6 +209,14 @@ class LiveSitting extends ChangeNotifier {
   void _checkIdle() {
     if (calls.checkIdle() != null) {
       unawaited(leave(LeaveReason.idle));
+    }
+  }
+
+  void _checkAgent() {
+    _agentTimer = null;
+    if (_phase == SittingPhase.live &&
+        calls.state.status == SessionStatus.notJoined) {
+      unawaited(_endWith(noAgentNotice));
     }
   }
 
@@ -257,6 +275,7 @@ class LiveSitting extends ChangeNotifier {
     _disposed = true;
     _attempt++;
     _idleTimer?.cancel();
+    _agentTimer?.cancel();
     _room.removeListener(_onRoom);
     calls.removeListener(_onCalls);
     unawaited(_closeEvents());
@@ -285,6 +304,10 @@ String roomProblem(String? error) => switch (error) {
     'The mic didn’t start. Close other apps using it and try again.',
   _ => 'Couldn’t join the call. Check the internet and try again.',
 };
+
+/// The agent never joined the room within [LiveSitting.agentWait].
+const noAgentNotice =
+    'The agent isn’t answering right now. Tap the mic to try again.';
 
 String dropNotice(RoomDrop? drop) => switch (drop) {
   RoomDrop.signedInElsewhere =>

@@ -81,7 +81,7 @@ class StockTab extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
           child: SayHint(
             lead: 'New stock? Say:',
-            example: '“24 Amul doodh aaye”',
+            example: '“30 Maggi aaye”',
             label: 'Speak, add new stock',
             onSpeak: onSpeak,
           ),
@@ -147,7 +147,7 @@ class StockAlertCard extends StatelessWidget {
             SaafColors.redText,
           )
         : (
-            'left · below ${i.reorderLevel}',
+            'Low · reorder at ${i.reorderLevel}',
             SaafColors.amber,
             SaafColors.amberText,
           );
