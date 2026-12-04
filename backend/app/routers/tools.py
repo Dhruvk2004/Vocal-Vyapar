@@ -3,10 +3,10 @@
 The request and answer models live in app/schemas/tools.py; FastAPI publishes them at /openapi.json,
 and that spec is contract 2. All 10 tools are built (P3).
 """
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, BackgroundTasks, HTTPException
 from sqlalchemy import select
 
-from app import customers, ledger, pricing, rules
+from app import customers, ledger, pricing, push, rules
 from app.deps import SessionDep, WorkerMember
 from app.lookup import best_matches
 from app.models import Customer, CustomerAlias, Product, ProductAlias, customer_dues, product_stock
@@ -214,7 +214,7 @@ def check_rules(body: t.CheckRulesIn, member: WorkerMember, session: SessionDep)
         _422="credit_needs_customer",
     ),
 )
-def commit(body: t.CommitIn, member: WorkerMember, session: SessionDep):
+def commit(body: t.CommitIn, member: WorkerMember, session: SessionDep, background: BackgroundTasks):
     """Re-prices and re-checks on the server, then saves the sale, or holds it for the owner and
     sends the push (contract 4). 409 `confirm_duplicate`: ask the caller, then send again with
     `confirm_duplicate: true`. Once held, the worker only polls GET /approvals/{id}; it never commits again.
@@ -246,6 +246,10 @@ def commit(body: t.CommitIn, member: WorkerMember, session: SessionDep):
         raise DRAFT_ID_USED from None
     if isinstance(result, ledger.HeldSale):
         approval = result.approval
+        if result.new:  # sent after this answer goes back (app/push.py)
+            planned = push.plan(session, approval)
+            if planned is not None:
+                background.add_task(push.deliver, planned, session.get_bind())
         return t.Pending(
             approval_id=approval.id, reason=approval.reasons[0], reasons=approval.reasons,
             expires_at=ledger.india_time(approval.expires_at),
