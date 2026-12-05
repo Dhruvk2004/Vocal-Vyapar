@@ -13,7 +13,9 @@ import os
 import time
 from collections.abc import Awaitable, Callable
 from typing import Any
+from urllib.parse import quote
 
+from google.auth.exceptions import GoogleAuthError
 import httpx
 
 TokenProvider = Callable[[], Awaitable[str]]
@@ -47,7 +49,10 @@ def _fetch_google_id_token(audience: str) -> str:
     from google.auth.transport.requests import Request
     from google.oauth2 import id_token
 
-    return id_token.fetch_id_token(Request(), audience)
+    token = id_token.fetch_id_token(Request(), audience)
+    if not isinstance(token, str) or not token:
+        raise GoogleAuthError("Google ID token fetch returned no token")
+    return token
 
 
 class GoogleIdTokenProvider:
@@ -104,17 +109,34 @@ class LedgerClient:
 
     async def post_tool(self, name: str, body: dict[str, Any]) -> dict[str, Any]:
         """Call one fixed contract-2 tool and return its JSON response."""
+        return await self._request("POST", f"/tools/{name}", body)
+
+    async def get_approval(self, approval_id: str) -> dict[str, Any]:
+        """Read the status of an approval belonging to the dispatched user."""
+        return await self._request("GET", f"/approvals/{quote(approval_id, safe='')}")
+
+    async def _request(
+        self,
+        method: str,
+        path: str,
+        body: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
         try:
             token = await self._token_provider()
-            response = await self._client.post(
-                f"{self._base_url}/tools/{name}",
-                headers={
+            request_args: dict[str, Any] = {
+                "headers": {
                     "Authorization": f"Bearer {token}",
                     "X-VV-User": self._user_id,
-                },
-                json=body,
+                }
+            }
+            if body is not None:
+                request_args["json"] = body
+            response = await self._client.request(
+                method,
+                f"{self._base_url}{path}",
+                **request_args,
             )
-        except httpx.HTTPError as exc:
+        except (httpx.HTTPError, GoogleAuthError) as exc:
             raise LedgerApiError("ledger_unavailable") from exc
 
         if response.is_error:

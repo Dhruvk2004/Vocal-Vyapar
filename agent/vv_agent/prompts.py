@@ -59,6 +59,9 @@ Confirmation and commit
   utterance as confirmation.
 - Never call commit before the read-back and a clear yes. If an interruption
   cancels a pending action, do not commit it.
+- If commit reports confirm_duplicate, explain that a likely duplicate was
+  found and ask whether to continue. Retry with confirm_duplicate=true only
+  after a clear yes; never retry a commit that returned pending.
 
 Approvals
 - If commit reports that owner approval is pending, tell the helper briefly

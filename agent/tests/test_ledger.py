@@ -4,6 +4,7 @@ import asyncio
 import base64
 import json
 
+from google.auth.exceptions import DefaultCredentialsError
 import httpx
 import pytest
 
@@ -64,5 +65,39 @@ def test_post_tool_exposes_only_contract_error_code():
             with pytest.raises(LedgerApiError, match="confirm_duplicate") as error:
                 await ledger.post_tool("commit", {"draft_id": "d-1"})
             assert error.value.status_code == 409
+
+    asyncio.run(run())
+
+
+def test_get_approval_uses_worker_identity_and_returns_approval_detail():
+    async def run() -> None:
+        detail = {"id": "approval-1", "draft_id": "draft-1", "status": "pending"}
+
+        async def handler(request: httpx.Request) -> httpx.Response:
+            assert request.method == "GET"
+            assert request.url == "https://ledger.example/approvals/approval-1"
+            assert request.headers["Authorization"] == "Bearer vm-id-token"
+            assert request.headers["X-VV-User"] == "uid-ramu"
+            return httpx.Response(200, json=detail)
+
+        async def token() -> str:
+            return "vm-id-token"
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
+            ledger = LedgerClient("https://ledger.example", "uid-ramu", token, client=http)
+            assert await ledger.get_approval("approval-1") == detail
+
+    asyncio.run(run())
+
+
+def test_google_auth_failure_becomes_ledger_unavailable():
+    async def run() -> None:
+        async def token() -> str:
+            raise DefaultCredentialsError("credentials unavailable")
+
+        async with httpx.AsyncClient() as http:
+            ledger = LedgerClient("https://ledger.example", "uid-ramu", token, client=http)
+            with pytest.raises(LedgerApiError, match="ledger_unavailable"):
+                await ledger.post_tool("lookup_customer", {"name": "Meena didi"})
 
     asyncio.run(run())
