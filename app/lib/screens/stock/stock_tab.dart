@@ -91,7 +91,8 @@ class StockTab extends StatelessWidget {
   }
 }
 
-/// "Low stock", with "1 to recount" / "1 out" / "2 low" on the right.
+/// "Low stock", with "1 to recount" / "1 out" / "2 low" on the right; just "Stock" when nothing
+/// needs a look, so the heading never names a problem the list below says isn't there.
 class StockHeading extends StatelessWidget {
   const StockHeading({super.key, required this.out, required this.low});
 
@@ -106,7 +107,12 @@ class StockHeading extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.center,
       spacing: 8,
       children: [
-        Expanded(child: Text('Low stock', style: SaafType.title)),
+        Expanded(
+          child: Text(
+            out.isEmpty && low == 0 ? 'Stock' : 'Low stock',
+            style: SaafType.title,
+          ),
+        ),
         if (recount > 0)
           Pill(
             text: '$recount to recount',
@@ -260,9 +266,19 @@ class _OkList extends StatelessWidget {
               child: Row(
                 spacing: 10,
                 children: [
+                  // The reorder level is shown, so "5 left" under "All stock OK" reads right:
+                  // a product is low only at or below its own level (the Ledger API's rule).
                   Expanded(
-                    child: Text(
-                      i.name,
+                    child: Text.rich(
+                      TextSpan(
+                        text: i.name,
+                        children: [
+                          TextSpan(
+                            text: '  · reorder at ${_count(i.reorderLevel)}',
+                            style: SaafType.meta,
+                          ),
+                        ],
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: SaafType.body,

@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vocal_vyapar/contracts/agent_event.dart';
+import 'package:vocal_vyapar/screens/counter/bill_card.dart';
 import 'package:vocal_vyapar/screens/counter/counter_screen.dart';
 import 'package:vocal_vyapar/state/call_controller.dart';
 import 'package:vocal_vyapar/theme/saaf_theme.dart';
@@ -23,6 +24,9 @@ Future<ValueNotifier<bool>> pumpCounter(
   bool muted = false,
   VoidCallback? onRetry,
 
+  /// Which tab's mic opened the counter.
+  CounterFocus focus = CounterFocus.sale,
+
   /// Push the counter over a plain first page, so leaving it can be tested.
   bool pushed = false,
 }) async {
@@ -35,6 +39,7 @@ Future<ValueNotifier<bool>> pumpCounter(
     controller: controller,
     micMuted: micMuted,
     onRetry: onRetry,
+    focus: focus,
   );
   await tester.pumpWidget(
     MaterialApp(

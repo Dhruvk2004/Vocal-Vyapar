@@ -89,7 +89,7 @@ class OutcomeCard extends StatelessWidget {
         return [
           TotalRow(
             payment: PaymentChip(payment: saved.payment),
-            label: 'Total',
+            label: bill?.intent == 'payment' ? 'Received' : 'Total',
             total: saved.total,
             size: 36,
           ),

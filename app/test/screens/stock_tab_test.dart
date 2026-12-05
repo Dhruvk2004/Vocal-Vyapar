@@ -71,8 +71,14 @@ void main() {
     expect(find.text('Low · reorder at 6'), findsNWidgets(2));
     expect(find.text('All others OK'), findsOneWidget);
     for (final name in ['Parle-G', 'Rice 5 kg', 'Tata Namak 1kg', 'Lays']) {
-      expect(find.text(name), findsOneWidget);
+      expect(find.textContaining(name, findRichText: true), findsOneWidget);
     }
+    // Every row says its reorder level (3 alert cards + 4 OK rows), so "5 left" under
+    // "All others OK" reads right.
+    expect(
+      find.textContaining('reorder at', findRichText: true),
+      findsNWidgets(7),
+    );
   });
 
   testWidgets('the counts on top', (tester) async {
@@ -104,6 +110,8 @@ void main() {
   testWidgets('nothing low: all stock OK, no counts', (tester) async {
     await pump(tester, () async => allOk);
     expect(find.text('All stock OK'), findsOneWidget);
+    expect(find.text('Low stock'), findsNothing);
+    expect(find.text('Stock'), findsOneWidget);
     expect(find.byType(StockAlertCard), findsNothing);
     expect(find.textContaining(' low'), findsNothing);
   });

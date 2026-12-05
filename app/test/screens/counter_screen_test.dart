@@ -24,10 +24,13 @@ void main() {
       final muted = await pumpCounter(tester, CallController());
 
       expect(find.text('Getting the agent ready…'), findsOneWidget);
-      expect(find.text('Customer: ?'), findsOneWidget);
-      expect(find.text('Items: ?'), findsOneWidget);
-      expect(find.text('Cash or credit?'), findsOneWidget);
-      expect(find.text('—'), findsOneWidget);
+      // A small card until there is something to show (phone test, 6 Dec).
+      expect(find.text('Current bill'), findsOneWidget);
+      expect(
+        find.text('Say the items, the customer, and cash or credit.'),
+        findsOneWidget,
+      );
+      expect(find.text('Customer: ?'), findsNothing);
       expect(find.text('Connecting…'), findsOneWidget);
 
       await tester.tap(find.byIcon(Icons.mic_none));
