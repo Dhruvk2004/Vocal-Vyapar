@@ -297,6 +297,25 @@ class CounterAgent(Agent):
         )
 
     @function_tool
+    async def calculate_total(self, items: list[dict[str, Any]]) -> dict[str, Any]:
+        """Get exact prices and the total for a sale from the Ledger API.
+
+        Each item has a product_id and whole-number qty. Include unit_price only
+        when the shopkeeper spoke a different price; it must be a decimal string.
+        Never calculate or change any returned price or total.
+
+        Args:
+            items: One to thirty sale lines, in the order the shopkeeper said them.
+        """
+        if not isinstance(items, list) or not 1 <= len(items) <= 30:
+            raise ToolError("provide between 1 and 30 sale items")
+        return await self._call_ledger_tool(
+            "calculate_total",
+            {"items": items},
+            "Sale total calculated",
+        )
+
+    @function_tool
     async def update_draft(
         self,
         intent: Intent | None,

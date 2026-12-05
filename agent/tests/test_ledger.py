@@ -71,6 +71,47 @@ def test_post_tool_sends_product_names_as_a_batch():
     asyncio.run(run())
 
 
+def test_post_calculate_total_preserves_item_order_and_spoken_price_string():
+    async def run() -> None:
+        items = [
+            {"product_id": "p-water-1l", "qty": 2},
+            {"product_id": "p-parleg", "qty": 1, "unit_price": "12.50"},
+        ]
+        result = {
+            "items": [
+                {
+                    "product_id": "p-water-1l",
+                    "name": "Water bottle 1 L",
+                    "qty": 2,
+                    "unit_price": "20.00",
+                    "line_total": "40.00",
+                },
+                {
+                    "product_id": "p-parleg",
+                    "name": "Parle-G",
+                    "qty": 1,
+                    "unit_price": "12.50",
+                    "line_total": "12.50",
+                },
+            ],
+            "total": "52.50",
+        }
+
+        async def handler(request: httpx.Request) -> httpx.Response:
+            assert request.url == "https://ledger.example/tools/calculate_total"
+            assert json.loads(request.content) == {"items": items}
+            return httpx.Response(200, json=result)
+
+        async def token() -> str:
+            return "vm-id-token"
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
+            ledger = LedgerClient("https://ledger.example", "uid-ramu", token, client=http)
+            assert await ledger.post_tool("calculate_total", {"items": items}) == result
+
+    asyncio.run(run())
+
+
 def test_post_tool_exposes_only_contract_error_code():
     async def run() -> None:
         async def handler(_: httpx.Request) -> httpx.Response:
