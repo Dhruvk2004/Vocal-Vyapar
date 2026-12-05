@@ -36,12 +36,22 @@ class FakeEvents:
     def __init__(self) -> None:
         self.drafts: list[dict[str, Any] | None] = []
         self.undone_calls: list[tuple[str, str]] = []
+        self.saved_calls: list[tuple[Any, ...]] = []
+        self.approvals: list[tuple[str, str, str, str]] = []
 
     async def draft(self, snapshot: dict[str, Any] | None) -> dict[str, Any]:
         self.drafts.append(snapshot)
         return {}
 
     async def tool(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
+        return {}
+
+    async def saved(self, *args: Any) -> dict[str, Any]:
+        self.saved_calls.append(args)
+        return {}
+
+    async def approval(self, approval_id: str, draft_id: str, status: str, reason: str) -> dict[str, Any]:
+        self.approvals.append((approval_id, draft_id, status, reason))
         return {}
 
     async def undone(self, txn_id: str, total: str) -> dict[str, Any]:
@@ -83,6 +93,21 @@ def test_record_payment_returns_the_ledger_answer_and_starts_a_new_draft():
     assert ledger.calls == [("record_payment", {"draft_id": "d-first", "customer_id": "c-meena", "amount": "200"})]
     assert events.drafts[-1] is None
     assert drafts.draft.draft_id != "d-first"
+
+
+def test_a_saved_payment_stays_on_the_card_with_the_due_now():
+    answer = {"txn_id": "t-9", "amount": "200.00", "customer_balance": "350.00", "warnings": []}
+    agent, events, _, _ = make_agent({"lookup_customer": {"matches": [MEENA]}, "record_payment": answer})
+    asyncio.run(agent.lookup_customer("Meena didi"))
+
+    asyncio.run(agent.record_payment("c-meena", "200"))
+
+    shown = events.drafts[-2]
+    assert shown["intent"] == "payment"
+    assert shown["status"] == "saved"
+    assert shown["total"] == "200.00"
+    assert shown["customer"]["name"] == "Meena didi"
+    assert events.saved_calls == [("d-first", "t-9", "200.00", "cash", [], "350.00")]
 
 
 def test_restock_returns_the_ledger_answer():
@@ -250,3 +275,48 @@ def test_bill_card_events_from_tool_results_match_contract_1():
     assert len(drafts_sent) == 4
     for event in sent:
         assert not list(validator.iter_errors(event)), event
+
+
+# ---- a held sale is held by commit, never by Gemini ---------------------------------------------
+
+
+@pytest.mark.parametrize("status", ["awaiting_approval", "saved", "discarded"])
+def test_gemini_cannot_set_a_status_only_commit_sets(status):
+    agent, events, _, drafts = make_agent({})
+
+    asyncio.run(agent.update_draft("sale", MEENA, PRICED["items"], "48.00", "credit", [], status))
+
+    assert drafts.draft.status == "ready_for_readback"
+    assert events.drafts[-1]["status"] == "ready_for_readback"
+
+
+def test_commit_goes_through_after_gemini_marked_the_draft_on_hold():
+    """5 Dec: the web helper saw "on hold" but commit was refused, so the owner was never asked."""
+    held = {"status": "pending", "approval_id": "a-1", "reason": "credit_over_limit"}
+    agent, events, ledger, drafts = make_agent({"commit": held})
+    drafts.draft.status = "awaiting_approval"  # as an older worker let Gemini do
+    agent._poll_pending_approval = _no_poll  # type: ignore[method-assign]
+
+    async def run() -> None:
+        await agent.commit([{"product_id": "p-maggi", "qty": 2}], "credit", "c-meena", False)
+
+    asyncio.run(run())
+
+    assert [name for name, _ in ledger.calls] == ["commit"]
+    assert events.approvals == [("a-1", "d-first", "pending", "credit_over_limit")]
+    assert agent._pending_approval_id == "a-1"
+
+
+def test_check_rules_tells_gemini_the_hold_happens_at_commit():
+    rules = {"needs_approval": True, "reasons": ["credit_over_limit"], "warnings": [], "total": "90.00"}
+    agent, events, _, drafts = make_agent({"check_rules": rules})
+
+    result = asyncio.run(agent.check_rules([{"product_id": "p-maggi", "qty": 2}], "credit", "c-meena"))
+
+    assert "commit" in result["next_step"]
+    assert drafts.draft.status == "ready_for_readback"
+    assert "next_step" not in rules  # the Ledger answer itself is untouched
+
+
+async def _no_poll(*_: Any) -> None:
+    return None
