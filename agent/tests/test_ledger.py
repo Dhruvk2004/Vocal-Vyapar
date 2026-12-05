@@ -112,6 +112,38 @@ def test_post_calculate_total_preserves_item_order_and_spoken_price_string():
     asyncio.run(run())
 
 
+def test_post_check_rules_sends_the_complete_sale_and_payment():
+    async def run() -> None:
+        body = {
+            "customer_id": "c-meena",
+            "items": [{"product_id": "p-water-1l", "qty": 2}],
+            "payment": "credit",
+        }
+        result = {
+            "needs_approval": False,
+            "reasons": [],
+            "warnings": [],
+            "total": "40.00",
+            "due_after": "590.00",
+            "credit_limit": "600.00",
+            "over_by": None,
+        }
+
+        async def handler(request: httpx.Request) -> httpx.Response:
+            assert request.url == "https://ledger.example/tools/check_rules"
+            assert json.loads(request.content) == body
+            return httpx.Response(200, json=result)
+
+        async def token() -> str:
+            return "vm-id-token"
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
+            ledger = LedgerClient("https://ledger.example", "uid-ramu", token, client=http)
+            assert await ledger.post_tool("check_rules", body) == result
+
+    asyncio.run(run())
+
+
 def test_post_tool_exposes_only_contract_error_code():
     async def run() -> None:
         async def handler(_: httpx.Request) -> httpx.Response:

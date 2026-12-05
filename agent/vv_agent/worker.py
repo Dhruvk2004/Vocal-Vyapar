@@ -316,6 +316,32 @@ class CounterAgent(Agent):
         )
 
     @function_tool
+    async def check_rules(
+        self,
+        items: list[dict[str, Any]],
+        payment: Payment,
+        customer_id: str | None = None,
+    ) -> dict[str, Any]:
+        """Check a sale's Ledger rules before reading back or committing it.
+
+        Send the complete sale lines and payment type. Use a null customer_id
+        only for a walk-in cash sale. Treat all returned totals, dues, limits,
+        reasons, and warnings as authoritative; do not calculate them.
+
+        Args:
+            items: One to thirty sale lines with product_id, qty, and optional unit_price.
+            payment: cash or credit.
+            customer_id: The selected customer id, or null for a walk-in cash sale.
+        """
+        if not isinstance(items, list) or not 1 <= len(items) <= 30:
+            raise ToolError("provide between 1 and 30 sale items")
+        return await self._call_ledger_tool(
+            "check_rules",
+            {"customer_id": customer_id, "items": items, "payment": payment},
+            "Sale rules checked",
+        )
+
+    @function_tool
     async def update_draft(
         self,
         intent: Intent | None,
