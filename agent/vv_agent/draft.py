@@ -98,6 +98,27 @@ class DraftUpdater:
         await self._events.draft(snapshot)
         return snapshot
 
+    async def update(self, **changes: Any) -> dict[str, Any]:
+        """Change only the given fields, then publish the complete snapshot.
+
+        The worker calls this with values copied from Ledger API tool results,
+        so the app's bill card fills in while the shopkeeper is still talking
+        instead of waiting for Gemini to call ``update_draft``.
+        """
+        unknown = set(changes) - {"intent", "customer", "items", "total", "payment", "missing", "status"}
+        if unknown:
+            raise ValueError(f"unknown draft fields: {sorted(unknown)}")
+        current = self.draft
+        return await self.replace(
+            intent=changes.get("intent", current.intent),
+            customer=changes.get("customer", current.customer),
+            items=changes.get("items", current.items),
+            total=changes.get("total", current.total),
+            payment=changes.get("payment", current.payment),
+            missing=changes.get("missing", current.missing),
+            status=changes.get("status", current.status),
+        )
+
     async def clear(self) -> None:
         """Clear the worker draft and the app bill card after a terminal action."""
         await self._events.draft(None)

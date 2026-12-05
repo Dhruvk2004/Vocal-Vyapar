@@ -18,6 +18,7 @@ from livekit.plugins import google
 
 from vv_agent.approval import wait_for_decision
 from vv_agent.draft import DraftState, DraftStatus, DraftUpdater, Intent, Payment
+from vv_agent.draft_fill import customer_from_add, customer_from_lookup, items_after_product_lookup, priced_sale
 from vv_agent.events import TOPIC, EventEmitter
 from vv_agent.ledger import LedgerApiError, LedgerClient
 from vv_agent.prompts import LANGUAGE_NAMES, build_instructions
@@ -79,6 +80,17 @@ class CounterAgent(Agent):
         await self._events.tool(call_id, name, "finished", result_summary=summary, ms=elapsed_ms)
         return result
 
+    async def _fill_draft(self, **changes: Any) -> None:
+        """Show a tool's answer on the bill card at once (values copied from the Ledger API).
+
+        Skipped while a sale waits for the owner, so the held bill stays exactly as it was sent.
+        """
+        if self._pending_approval_id is not None or self._drafts.draft.status == "awaiting_approval":
+            return
+        if self._drafts.draft.status in ("saved", "discarded"):
+            changes.setdefault("status", "filling")
+        await self._drafts.update(**changes)
+
     @function_tool
     async def lookup_customer(self, name: str) -> dict[str, Any]:
         """Find customer records matching a spoken name.
@@ -93,11 +105,15 @@ class CounterAgent(Agent):
         """
         if not name.strip():
             raise ToolError("customer name is required")
-        return await self._call_ledger_tool(
+        result = await self._call_ledger_tool(
             "lookup_customer",
             {"name": name.strip()},
             "Customer lookup finished",
         )
+        customer = customer_from_lookup(result)
+        if customer is not None:
+            await self._fill_draft(customer=customer)
+        return result
 
     @function_tool
     async def add_customer(self, name: str) -> dict[str, Any]:
@@ -111,11 +127,15 @@ class CounterAgent(Agent):
         """
         if not name.strip():
             raise ToolError("customer name is required")
-        return await self._call_ledger_tool(
+        result = await self._call_ledger_tool(
             "add_customer",
             {"name": name.strip()},
             "Customer creation completed",
         )
+        customer = customer_from_add(result)
+        if customer is not None:
+            await self._fill_draft(customer=customer)
+        return result
 
     @function_tool
     async def record_payment(self, customer_id: str, amount: str) -> dict[str, Any]:
@@ -150,6 +170,10 @@ class CounterAgent(Agent):
             or not isinstance(result.get("warnings"), list)
         ):
             raise ToolError("ledger_bad_response")
+
+        # A new draft id for the next entry; the same id again would return this payment, not save a new one.
+        await self._drafts.clear()
+        return result
 
     @function_tool
     async def restock(self, items: list[dict[str, Any]]) -> dict[str, Any]:
@@ -195,6 +219,7 @@ class CounterAgent(Agent):
                 raise ToolError("ledger_bad_response")
 
         await self._drafts.clear()
+        return result
 
     @function_tool
     async def undo_last(self) -> dict[str, Any]:
@@ -209,6 +234,7 @@ class CounterAgent(Agent):
         if not isinstance(txn_id, str) or not txn_id or not isinstance(total, str):
             raise ToolError("ledger_bad_response")
         await self._events.undone(txn_id, total)
+        return result
 
     @function_tool
     async def show_bill(self, txn_id: str | None = None) -> dict[str, Any]:
@@ -422,11 +448,15 @@ class CounterAgent(Agent):
         except ValueError as exc:
             raise ToolError(str(exc)) from exc
 
-        return await self._call_ledger_tool(
+        result = await self._call_ledger_tool(
             "lookup_product",
             {"names": normalized_names},
             "Product lookup finished",
         )
+        items = items_after_product_lookup(self._drafts.draft.items, result)
+        if items is not None:
+            await self._fill_draft(items=items)
+        return result
 
     @function_tool
     async def calculate_total(self, items: list[dict[str, Any]]) -> dict[str, Any]:
@@ -441,11 +471,15 @@ class CounterAgent(Agent):
         """
         if not isinstance(items, list) or not 1 <= len(items) <= 30:
             raise ToolError("provide between 1 and 30 sale items")
-        return await self._call_ledger_tool(
+        result = await self._call_ledger_tool(
             "calculate_total",
             {"items": items},
             "Sale total calculated",
         )
+        priced = priced_sale(result)
+        if priced is not None:
+            await self._fill_draft(intent=self._drafts.draft.intent or "sale", **priced)
+        return result
 
     @function_tool
     async def check_rules(
@@ -467,11 +501,19 @@ class CounterAgent(Agent):
         """
         if not isinstance(items, list) or not 1 <= len(items) <= 30:
             raise ToolError("provide between 1 and 30 sale items")
-        return await self._call_ledger_tool(
+        result = await self._call_ledger_tool(
             "check_rules",
             {"customer_id": customer_id, "items": items, "payment": payment},
             "Sale rules checked",
         )
+        # The prompt runs check_rules last, right before the read-back: the bill is complete now.
+        changes: dict[str, Any] = {"intent": "sale", "missing": [], "status": "ready_for_readback"}
+        if payment in ("cash", "credit"):
+            changes["payment"] = payment
+        if isinstance(result.get("total"), str):
+            changes["total"] = result["total"]
+        await self._fill_draft(**changes)
+        return result
 
     @function_tool
     async def update_draft(
