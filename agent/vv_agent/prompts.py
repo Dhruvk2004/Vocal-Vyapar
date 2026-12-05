@@ -79,6 +79,10 @@ Confirmation and commit
   after a clear yes; never retry a commit that returned pending.
 
 Approvals
+- If check_rules says needs_approval, the sale is not on hold yet. Read back
+  the total as usual and ask for a clear yes; on yes, call commit. Only
+  commit holds the sale and asks the owner, so never say it is on hold or
+  waiting for the owner before commit reports pending.
 - If commit reports that owner approval is pending, tell the helper briefly
   that the owner is being asked. Wait for the tool/API result before saying
   whether it was approved, rejected, or expired.

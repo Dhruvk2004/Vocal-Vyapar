@@ -27,6 +27,15 @@ from vv_agent.tool_args import normalize_product_names
 load_dotenv()
 
 
+
+# Draft statuses only the worker sets, from the Ledger API's commit answer.
+WORKER_OWNED_STATUSES = frozenset({"awaiting_approval", "saved", "discarded"})
+
+NEEDS_APPROVAL_NEXT_STEP = (
+    "Not on hold yet. Read back the total and ask for a clear yes. On yes, call commit: "
+    "commit holds the sale and asks the owner. Do not say it is waiting for the owner before that."
+)
+
 class CounterAgent(Agent):
     """The in-room voice agent and its local/ledger function tools."""
 
@@ -171,6 +180,19 @@ class CounterAgent(Agent):
         ):
             raise ToolError("ledger_bad_response")
 
+        # The payment stays on the card as saved (who paid, how much, the due now), like a sale.
+        warnings = [w["message"] for w in result["warnings"] if isinstance(w, dict) and isinstance(w.get("message"), str)]
+        draft = self._drafts.draft
+        await self._drafts.replace(
+            intent="payment",
+            customer=draft.customer,
+            items=[],
+            total=result["amount"],
+            payment="cash",
+            missing=[],
+            status="saved",
+        )
+        await self._events.saved(draft_id, result["txn_id"], result["amount"], "cash", warnings, result["customer_balance"])
         # A new draft id for the next entry; the same id again would return this payment, not save a new one.
         await self._drafts.clear()
         return result
@@ -380,7 +402,10 @@ class CounterAgent(Agent):
             customer_id: The selected customer id, or null for a walk-in cash sale.
             confirm_duplicate: True only after the shopkeeper confirms a likely duplicate.
         """
-        if self._pending_approval_id is not None or self._drafts.draft.status == "awaiting_approval":
+        # Only the worker's own record of a held sale blocks a commit. The draft's status can't be
+        # trusted here: Gemini could set it to awaiting_approval before ever calling commit, and
+        # then no approval was created, so the owner was never asked (phone test, 6 Dec).
+        if self._pending_approval_id is not None:
             raise ToolError("approval is pending; do not commit again")
         if not isinstance(items, list) or not 1 <= len(items) <= 30:
             raise ToolError("provide between 1 and 30 sale items")
@@ -513,6 +538,9 @@ class CounterAgent(Agent):
         if isinstance(result.get("total"), str):
             changes["total"] = result["total"]
         await self._fill_draft(**changes)
+        if result.get("needs_approval") is True:
+            # For Gemini only (not sent to the app): the hold happens at commit, not here.
+            return {**result, "next_step": NEEDS_APPROVAL_NEXT_STEP}
         return result
 
     @function_tool
@@ -544,6 +572,10 @@ class CounterAgent(Agent):
         """
         if self._pending_approval_id is not None:
             raise ToolError("approval is pending; do not change the draft")
+        if status in WORKER_OWNED_STATUSES:
+            # Only commit's answer may put a sale on hold or saved; a hold set here would show
+            # "Waiting for owner" while the owner was never asked.
+            status = "ready_for_readback" if total is not None else "filling"
         return await self._drafts.replace(
             intent=intent,
             customer=customer,
