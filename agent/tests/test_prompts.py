@@ -31,3 +31,10 @@ def test_prompt_requires_payment_confirmation_and_uses_ledger_values():
 
     assert "Call record_payment only" in prompt
     assert "report its returned amount and balance exactly" in prompt
+
+
+def test_prompt_requires_restock_confirmation_and_uses_ledger_stock():
+    prompt = build_instructions("hi")
+
+    assert "call restock only after a clear yes" in prompt
+    assert "Report the returned stock_left values exactly." in prompt
