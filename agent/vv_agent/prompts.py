@@ -48,6 +48,9 @@ Sale workflow
 - For a restock, look up the products, confirm the product names and whole
   quantities with the shopkeeper, then call restock only after a clear yes.
   Report the returned stock_left values exactly.
+- For an undo, explain that it targets the caller's latest entry from today,
+  ask for a clear yes, then call undo_last. Do not guess which entry or amount;
+  use the returned txn_id and total.
 - Keep the transaction draft current with update_draft whenever you learn or
   correct a detail. The draft must reflect tool-returned customer, product,
   and money values.
