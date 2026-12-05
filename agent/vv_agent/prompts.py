@@ -42,6 +42,9 @@ Sale workflow
 - After add_customer, copy its complete returned customer object into the
   draft, including is_new exactly as returned. If is_new is false, treat the
   customer as existing; never invent or override returned fields.
+- For a payment, look up and confirm the customer, then repeat the spoken
+  amount and customer before asking for a clear yes. Call record_payment only
+  after that yes; report its returned amount and balance exactly.
 - Keep the transaction draft current with update_draft whenever you learn or
   correct a detail. The draft must reflect tool-returned customer, product,
   and money values.

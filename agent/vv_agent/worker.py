@@ -117,6 +117,42 @@ class CounterAgent(Agent):
             "Customer creation completed",
         )
 
+    @function_tool
+    async def record_payment(self, customer_id: str, amount: str) -> dict[str, Any]:
+        """Record a confirmed cash payment for a known customer.
+
+        The Ledger API supplies the recorded amount and resulting balance. Do
+        not calculate or alter either value.
+
+        Args:
+            customer_id: The selected customer id returned by lookup_customer.
+            amount: The amount the shopkeeper said, formatted as a decimal string.
+        """
+        if not isinstance(customer_id, str) or not customer_id.strip():
+            raise ToolError("customer id is required")
+        if not isinstance(amount, str) or not amount.strip():
+            raise ToolError("payment amount must be a decimal string")
+
+        draft_id = self._drafts.draft.draft_id
+        result = await self._call_ledger_tool(
+            "record_payment",
+            {
+                "draft_id": draft_id,
+                "customer_id": customer_id.strip(),
+                "amount": amount.strip(),
+            },
+            "Payment recorded",
+        )
+        if (
+            not isinstance(result.get("txn_id"), str)
+            or not isinstance(result.get("amount"), str)
+            or not isinstance(result.get("customer_balance"), str)
+            or not isinstance(result.get("warnings"), list)
+        ):
+            raise ToolError("ledger_bad_response")
+        await self._drafts.clear()
+        return result
+
     @staticmethod
     def _saved_event_values(
         saved: object,

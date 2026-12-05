@@ -24,3 +24,10 @@ def test_prompt_uses_add_customer_result_without_inventing_customer_fields():
     assert "copy its complete returned customer object into the" in prompt
     assert "including is_new exactly as returned" in prompt
     assert "If is_new is false, treat the" in prompt
+
+
+def test_prompt_requires_payment_confirmation_and_uses_ledger_values():
+    prompt = build_instructions("hi")
+
+    assert "Call record_payment only" in prompt
+    assert "report its returned amount and balance exactly" in prompt
