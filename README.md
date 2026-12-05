@@ -13,13 +13,52 @@ saves only on confirmation, updating the sale, stock and credit ledgers in one s
 to the owner's phone for Approve or Reject. The app shows every step the agent takes, with its reply time.
 Everyone signs in with email or Google; a helper joins the owner's shop with a 6-character shop code.
 
+```mermaid
+flowchart LR
+    subgraph Counter["1 · At the counter"]
+        App["📱 Vocal Vyapar app<br/>Shopkeeper speaks"]
+        Owner["👤 Owner<br/>Reviews risky entries"]
+    end
+
+    subgraph Voice["2 · Voice connection"]
+        Room["🔊 LiveKit Cloud<br/>WebRTC room"]
+    end
+
+    subgraph Agent["3 · Voice agent"]
+        Worker["🤖 Agent worker<br/>LiveKit Agents · Compute Engine"]
+        Gemini["✨ Gemini 3.8 Live<br/>Understands and replies in audio"]
+    end
+
+    subgraph Ledger["4 · Trusted business records"]
+        API["🧾 Ledger API<br/>FastAPI · Cloud Run"]
+        DB[("🗄️ Cloud SQL<br/>PostgreSQL")]
+    end
+
+    App <-->|"Live voice · WebRTC"| Room
+    Room <-->|"Audio stream"| Worker
+    Worker <-->|"Native audio · tool requests"| Gemini
+    Worker -->|"Authenticated HTTPS tool calls"| API
+    API -->|"Validated ledger reads and writes"| DB
+    Worker -->|"Live action log · contract-1 events"| App
+    API -->|"Approval notification · FCM"| Owner
+    Owner -->|"Approve or reject"| API
+    Worker -.->|"Checks approval status"| API
+
+    classDef counter fill:#E8F4FF,stroke:#2780C3,color:#123B5D,stroke-width:2px
+    classDef voice fill:#E9F8F1,stroke:#23966A,color:#124B37,stroke-width:2px
+    classDef agent fill:#F2ECFF,stroke:#7B55C7,color:#38215F,stroke-width:2px
+    classDef ledger fill:#FFF3DF,stroke:#D38A22,color:#603C0B,stroke-width:2px
+    class App,Owner counter
+    class Room voice
+    class Worker,Gemini agent
+    class API,DB ledger
+    style Counter fill:#F7FBFF,stroke:#A8D4F2,stroke-width:1px
+    style Voice fill:#F6FCF8,stroke:#A9DDC2,stroke-width:1px
+    style Agent fill:#FBF9FF,stroke:#C9B9EB,stroke-width:1px
+    style Ledger fill:#FFFCF5,stroke:#F0D39D,stroke-width:1px
 ```
-Flutter app ──WebRTC──▶ LiveKit Cloud room ◀──▶ agent worker (LiveKit Agents, Compute Engine VM)
-     ▲                                              │  ▲ Gemini 3.8 Live (Agent Platform, service account)
-     └──── contract-1 events (topic agent-events) ──┘  │
-                                                       └──HTTPS──▶ Ledger API (FastAPI, Cloud Run) ──▶ Cloud SQL
-owner's phone ◀── FCM push (approval) ── Ledger API
-```
+
+**In short:** the shopkeeper speaks → the worker talks with Gemini → the Ledger API handles exact prices and saves → the app and owner see the result.
 
 ## Problem statement (summary)
 
