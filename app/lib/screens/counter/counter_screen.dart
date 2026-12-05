@@ -25,9 +25,14 @@ class CounterScreen extends StatefulWidget {
     this.headerAction,
     this.onRetry,
     this.onStart,
+    this.focus = CounterFocus.sale,
   });
 
   final CallController controller;
+
+  /// Where the mic was opened (Home, Credit or Stock); shapes the card until the draft says
+  /// what it is.
+  final CounterFocus focus;
 
   /// The local mic mute (R7). The call layer listens to it and turns the phone's mic off.
   final ValueNotifier<bool> micMuted;
@@ -48,20 +53,31 @@ class CounterScreen extends StatefulWidget {
   State<CounterScreen> createState() => _CounterScreenState();
 }
 
-/// The share of the middle the card may take. On hold and after a sale it carries more (the
-/// reason, the new balance, warnings) while the conversation is quiet, so it gets more room.
-double cardShare(CallState s) {
-  final d = s.draft;
-  final onHold =
-      s.hasOpenDraft &&
-      (d!.status == 'awaiting_approval' ||
-          (s.approvalPending && s.approval!.draftId == d.draftId));
-  final finished = !s.hasOpenDraft && s.outcome != null;
-  return onHold || finished ? 0.6 : 0.5;
+/// The conversation always keeps at least this much (about two lines) under the card.
+const double _minConversation = 64;
+
+/// The collapsed action log (its header and the latest step) never takes more than this.
+const double _collapsedLog = 100;
+
+/// The most of the middle the card may take: everything except the action log's room and two
+/// lines of conversation. The card is only as tall as what it shows, so it starts small and
+/// grows with each customer detail and item; only past this height do its lines scroll, under a
+/// total that stays in sight.
+double cardMaxHeight(CallState s, double middle, {bool logExpanded = false}) {
+  final log = s.tools.isEmpty
+      ? 0.0
+      : logExpanded
+      ? middle * 0.3
+      : _collapsedLog;
+  return (middle - log - _minConversation).clamp(0.0, middle);
 }
 
+/// Below this height (dp at normal text size) even the pinned total wouldn't fit, so the whole
+/// card area scrolls instead.
+const double _pinnedMinHeight = 160;
+
 /// Which card the screen shows: the open sale, the sale that just ended, or an empty bill.
-Widget cardFor(CallState s) {
+Widget cardFor(CallState s, {CounterFocus focus = CounterFocus.sale}) {
   final d = s.draft;
   final open = d != null && d.status != 'saved' && d.status != 'discarded';
   if (open) {
@@ -77,11 +93,12 @@ Widget cardFor(CallState s) {
       draft: d,
       mode: mode,
       approval: onHold && s.approvalPending ? s.approval : null,
+      focus: focus,
     );
   }
   final outcome = s.outcome;
   if (outcome != null) return OutcomeCard(outcome: outcome);
-  return const BillCard(draft: null);
+  return BillCard(draft: null, focus: focus);
 }
 
 class _CounterScreenState extends State<CounterScreen> {
@@ -173,6 +190,38 @@ class _CounterScreenState extends State<CounterScreen> {
     );
   }
 
+  /// The card in its share of the middle. A bill card gets the height limit, so it keeps its
+  /// total in sight; with a warning on top, a finished sale, or almost no room, the whole area
+  /// scrolls instead, so nothing is ever cut off.
+  Widget _cardArea(BuildContext context, CallState s, BoxConstraints box) {
+    final card = cardFor(s, focus: widget.focus);
+    final cap = cardMaxHeight(s, box.maxHeight, logExpanded: _logExpanded);
+    final room = MediaQuery.textScalerOf(context).scale(_pinnedMinHeight);
+    if (card is BillCard && s.error == null && cap >= room) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [Flexible(child: card)],
+        ),
+      );
+    }
+    // A warning rides on top of the card, inside its share, so a small phone never runs out
+    // of room.
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 10,
+        children: [
+          if (s.error != null) InlineWarning(message: s.error!.message),
+          card,
+        ],
+      ),
+    );
+  }
+
   List<Widget> _call(CallState s) => [
     Padding(
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
@@ -185,22 +234,13 @@ class _CounterScreenState extends State<CounterScreen> {
           children: [
             ConstrainedBox(
               constraints: BoxConstraints(
-                maxHeight: box.maxHeight * cardShare(s),
-              ),
-              // A warning rides on top of the card, inside its share, so a small phone
-              // never runs out of room.
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: 10,
-                  children: [
-                    if (s.error != null)
-                      InlineWarning(message: s.error!.message),
-                    cardFor(s),
-                  ],
+                maxHeight: cardMaxHeight(
+                  s,
+                  box.maxHeight,
+                  logExpanded: _logExpanded,
                 ),
               ),
+              child: _cardArea(context, s, box),
             ),
             Expanded(
               child: ConversationView(
@@ -210,7 +250,9 @@ class _CounterScreenState extends State<CounterScreen> {
             ),
             if (s.tools.isNotEmpty)
               ConstrainedBox(
-                constraints: BoxConstraints(maxHeight: box.maxHeight * 0.3),
+                constraints: BoxConstraints(
+                  maxHeight: _logExpanded ? box.maxHeight * 0.3 : _collapsedLog,
+                ),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20),
                   child: ActionLog(

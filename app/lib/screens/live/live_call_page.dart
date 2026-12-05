@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import '../../call/live_sitting.dart';
 import '../../state/leave_rule.dart';
 import '../../theme/saaf_tokens.dart';
+import '../counter/bill_card.dart';
 import '../counter/call_notices.dart';
 import '../counter/counter_screen.dart';
 import '../counter/mic_access_panel.dart';
@@ -18,7 +19,11 @@ class LiveCallPage extends StatefulWidget {
     required this.newSitting,
     this.shopName,
     this.startNow = true,
+    this.focus = CounterFocus.sale,
   });
+
+  /// Where the mic was opened (Home, Credit or Stock); see [CounterFocus].
+  final CounterFocus focus;
 
   final LiveSitting Function() newSitting;
 
@@ -105,6 +110,7 @@ class _LiveCallPageState extends State<LiveCallPage> {
           controller: _sitting.calls,
           micMuted: _sitting.micMuted,
           shopName: widget.shopName,
+          focus: widget.focus,
           onRetry: () => unawaited(_restart()),
           onStart: _sitting.phase == SittingPhase.idle
               ? () => unawaited(_sitting.start())

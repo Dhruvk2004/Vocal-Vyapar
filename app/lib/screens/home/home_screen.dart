@@ -20,6 +20,7 @@ import '../../theme/saaf_tokens.dart';
 import '../account/shop_code_panel.dart';
 import '../approval/approval_screen.dart';
 import '../bill/bill_screen.dart';
+import '../counter/bill_card.dart';
 import '../credit/credit_tab.dart';
 import '../entries/today_entries_page.dart';
 import '../language/language_picker_screen.dart';
@@ -132,13 +133,17 @@ class _HomeScreenState extends State<HomeScreen> {
     if (loader != null && !loader.loading) unawaited(loader.load());
   }
 
-  Future<void> _openCounter() async {
+  /// [focus] says which tab's mic opened it, so the card fits a due, a payment or new stock.
+  Future<void> _openCounter([CounterFocus focus = CounterFocus.sale]) async {
     final newSitting = widget.newSitting;
     if (newSitting == null) return;
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) =>
-            LiveCallPage(newSitting: newSitting, shopName: widget.me.shopName),
+        builder: (_) => LiveCallPage(
+          newSitting: newSitting,
+          shopName: widget.me.shopName,
+          focus: focus,
+        ),
       ),
     );
     // Back from the counter: what was saved there shows here (G7).
@@ -235,8 +240,18 @@ class _HomeScreenState extends State<HomeScreen> {
                         : (id) => unawaited(_openApproval(id)),
                     onOpenBill: _openBill,
                   ),
-                  CreditTab(credit: _credit, onSpeak: start),
-                  StockTab(stock: _stock, onSpeak: start),
+                  CreditTab(
+                    credit: _credit,
+                    onSpeak: start == null
+                        ? null
+                        : () => unawaited(_openCounter(CounterFocus.credit)),
+                  ),
+                  StockTab(
+                    stock: _stock,
+                    onSpeak: start == null
+                        ? null
+                        : () => unawaited(_openCounter(CounterFocus.stock)),
+                  ),
                 ],
               )
             : _TodayList(
