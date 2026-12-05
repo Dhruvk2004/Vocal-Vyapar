@@ -7,6 +7,8 @@ import logging
 import time
 
 from fastapi import FastAPI, Request
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
@@ -45,6 +47,16 @@ async def time_each_request(request: Request, call_next):
     response.headers["Server-Timing"] = f"app;dur={ms:.1f}"
     log.info("%s %s %s %.1fms", request.method, request.url.path, response.status_code, ms)
     return response
+
+
+@app.exception_handler(RequestValidationError)
+async def log_refused_fields(request: Request, error: RequestValidationError):
+    """One log line per 422 naming each refused field and why, e.g. `body.amount:string_pattern_mismatch`,
+    so a tool call the model got wrong shows which field to fix. Never the values (names, amounts, tokens).
+    The answer itself is FastAPI's usual 422."""
+    fields = " ".join(f"{'.'.join(str(part) for part in e['loc'])}:{e['type']}" for e in error.errors())
+    log.info("422 %s %s %s", request.method, request.url.path, fields)
+    return await request_validation_exception_handler(request, error)
 
 
 # Added last, so it runs first: a browser's preflight (OPTIONS, never signed in) is answered here before any
