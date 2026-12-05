@@ -54,6 +54,8 @@ flowchart TB
 
 **In short:** the shopkeeper speaks → the worker talks with Gemini → the Ledger API handles exact prices and saves → the app and owner see the result.
 
+Try the [interactive flow walkthrough](context/architecture/interactive-flow.html) to animate a simulated request step by step.
+
 ## Problem statement (summary)
 
 PS 02, Voice-Driven Agentic Workflow Automation: a voice-first agent that completes a real business workflow from
