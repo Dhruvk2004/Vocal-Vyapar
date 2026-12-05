@@ -16,6 +16,7 @@ from dotenv import load_dotenv
 from livekit.agents import Agent, AgentSession, JobContext, ToolError, WorkerOptions, cli, function_tool
 from livekit.plugins import google
 
+from vv_agent.approval import wait_for_decision
 from vv_agent.draft import DraftState, DraftStatus, DraftUpdater, Intent, Payment
 from vv_agent.events import TOPIC, EventEmitter
 from vv_agent.ledger import LedgerApiError, LedgerClient
@@ -27,11 +28,35 @@ load_dotenv()
 class CounterAgent(Agent):
     """The in-room voice agent and its local/ledger function tools."""
 
-    def __init__(self, *, instructions: str, drafts: DraftUpdater, events: EventEmitter, ledger: LedgerClient) -> None:
+    def __init__(
+        self,
+        *,
+        instructions: str,
+        language: str,
+        drafts: DraftUpdater,
+        events: EventEmitter,
+        ledger: LedgerClient,
+    ) -> None:
         self._drafts = drafts
         self._events = events
         self._ledger = ledger
+        self._language = language
+        self._pending_approval_id: str | None = None
+        self._approval_task: asyncio.Task[None] | None = None
         super().__init__(instructions=instructions)
+
+    async def aclose(self) -> None:
+        task = self._approval_task
+        try:
+            if task is not None:
+                if not task.done():
+                    task.cancel()
+                try:
+                    await task
+                except asyncio.CancelledError:
+                    pass
+        finally:
+            await self._ledger.aclose()
 
     async def _call_ledger_tool(self, name: str, args: dict[str, Any], summary: str) -> dict[str, Any]:
         """Run a blocking Ledger API tool and mirror its visible lifecycle to the app."""
@@ -73,6 +98,182 @@ class CounterAgent(Agent):
             "Customer lookup finished",
         )
 
+    @staticmethod
+    def _saved_event_values(
+        saved: object,
+    ) -> tuple[str, str, Payment, list[str], str | None]:
+        if not isinstance(saved, dict):
+            raise LedgerApiError("ledger_bad_response")
+        txn_id = saved.get("txn_id")
+        total = saved.get("total")
+        payment = saved.get("payment")
+        customer_balance = saved.get("customer_balance")
+        warnings = saved.get("warnings")
+        if not isinstance(txn_id, str) or not isinstance(total, str):
+            raise LedgerApiError("ledger_bad_response")
+        if payment == "cash":
+            checked_payment: Payment = "cash"
+        elif payment == "credit":
+            checked_payment = "credit"
+        else:
+            raise LedgerApiError("ledger_bad_response")
+        if customer_balance is not None and not isinstance(customer_balance, str):
+            raise LedgerApiError("ledger_bad_response")
+        if not isinstance(warnings, list):
+            raise LedgerApiError("ledger_bad_response")
+        warning_messages: list[str] = []
+        for warning in warnings:
+            if not isinstance(warning, dict):
+                raise LedgerApiError("ledger_bad_response")
+            message = warning.get("message")
+            if not isinstance(message, str):
+                raise LedgerApiError("ledger_bad_response")
+            warning_messages.append(message)
+        return txn_id, total, checked_payment, warning_messages, customer_balance
+
+    async def _poll_pending_approval(self, approval_id: str, draft_id: str, reason: str) -> None:
+        unavailable_reported = False
+
+        async def report_unavailable(_: LedgerApiError) -> None:
+            nonlocal unavailable_reported
+            if not unavailable_reported:
+                await self._events.error(
+                    "ledger_unavailable",
+                    "The owner's decision cannot be checked right now; the sale is still waiting.",
+                    True,
+                )
+                unavailable_reported = True
+
+        try:
+            detail = await wait_for_decision(
+                self._ledger,
+                approval_id,
+                on_unavailable=report_unavailable,
+            )
+            if detail.get("id") != approval_id or detail.get("draft_id") != draft_id:
+                raise LedgerApiError("ledger_bad_response")
+
+            status = detail.get("status")
+            if not isinstance(status, str) or status not in ("approved", "rejected", "expired"):
+                raise LedgerApiError("ledger_bad_response")
+
+            saved_values = None
+            if status == "approved":
+                saved_values = self._saved_event_values(detail.get("saved"))
+
+            await self._events.approval(approval_id, draft_id, status, reason)
+            if saved_values is not None:
+                await self._events.saved(draft_id, *saved_values)
+            await self._drafts.clear()
+            self._pending_approval_id = None
+
+            outcomes = {
+                "approved": "The owner approved the sale. It has been saved.",
+                "rejected": "The owner rejected the sale. Nothing was saved. Ask what should change.",
+                "expired": "The owner's time to answer ran out. The sale was not saved.",
+            }
+            await self.session.generate_reply(
+                instructions=(
+                    f"Say this briefly in the shopkeeper's current language, starting in "
+                    f"{LANGUAGE_NAMES[self._language]} if there has been no switch: {outcomes[status]} "
+                    "Do not say any numbers and do not call a tool."
+                ),
+                tool_choice="none",
+            )
+        except asyncio.CancelledError:
+            raise
+        except LedgerApiError as exc:
+            await self._events.error(
+                exc.code,
+                "I could not confirm the owner's decision. Do not retry this sale until its status is checked.",
+                True,
+            )
+            await self.session.generate_reply(
+                instructions=(
+                    "Tell the shopkeeper briefly, in their current language, that the owner's "
+                    f"decision could not be checked and they should not retry the sale. Start in "
+                    f"{LANGUAGE_NAMES[self._language]} if there has been no switch. Do not say "
+                    "any numbers and do not call a tool."
+                ),
+                tool_choice="none",
+            )
+        finally:
+            self._approval_task = None
+
+    @function_tool
+    async def commit(
+        self,
+        items: list[dict[str, Any]],
+        payment: Payment,
+        customer_id: str | None = None,
+        confirm_duplicate: bool = False,
+    ) -> dict[str, Any]:
+        """Save the complete sale after the shopkeeper clearly confirms the read-back.
+
+        The worker supplies the current draft_id. If the Ledger API reports
+        confirm_duplicate, ask the shopkeeper and retry only after a clear yes
+        with confirm_duplicate set to true. If status is pending, never commit
+        again; the worker waits for the owner's decision.
+
+        Args:
+            items: One to thirty sale lines with product_id, qty, and optional unit_price.
+            payment: cash or credit.
+            customer_id: The selected customer id, or null for a walk-in cash sale.
+            confirm_duplicate: True only after the shopkeeper confirms a likely duplicate.
+        """
+        if self._pending_approval_id is not None or self._drafts.draft.status == "awaiting_approval":
+            raise ToolError("approval is pending; do not commit again")
+        if not isinstance(items, list) or not 1 <= len(items) <= 30:
+            raise ToolError("provide between 1 and 30 sale items")
+
+        draft_id = self._drafts.draft.draft_id
+        result = await self._call_ledger_tool(
+            "commit",
+            {
+                "draft_id": draft_id,
+                "customer_id": customer_id,
+                "items": items,
+                "payment": payment,
+                "confirm_duplicate": confirm_duplicate,
+            },
+            "Sale commit completed",
+        )
+        status = result.get("status")
+        if status == "saved":
+            try:
+                saved_values = self._saved_event_values(result)
+            except LedgerApiError as exc:
+                raise ToolError(exc.code) from exc
+            await self._events.saved(draft_id, *saved_values)
+            await self._drafts.clear()
+            return result
+        if status != "pending":
+            raise ToolError("ledger_bad_response")
+
+        approval_id = result.get("approval_id")
+        reason = result.get("reason")
+        if not isinstance(approval_id, str) or not approval_id.strip() or not isinstance(reason, str):
+            raise ToolError("ledger_bad_response")
+        if reason not in ("credit_over_limit", "unusual_rate", "unknown_customer"):
+            raise ToolError("ledger_bad_response")
+
+        self._pending_approval_id = approval_id
+        draft = self._drafts.draft
+        await self._drafts.replace(
+            intent=draft.intent,
+            customer=draft.customer,
+            items=draft.items,
+            total=draft.total,
+            payment=draft.payment,
+            missing=draft.missing,
+            status="awaiting_approval",
+        )
+        await self._events.approval(approval_id, draft_id, "pending", reason)
+        self._approval_task = asyncio.create_task(
+            self._poll_pending_approval(approval_id, draft_id, reason)
+        )
+        return result
+
     @function_tool
     async def update_draft(
         self,
@@ -100,6 +301,8 @@ class CounterAgent(Agent):
             missing: Names of transaction details still needed from the shopkeeper.
             status: Current contract-1 draft status.
         """
+        if self._pending_approval_id is not None:
+            raise ToolError("approval is pending; do not change the draft")
         return await self._drafts.replace(
             intent=intent,
             customer=customer,
@@ -154,7 +357,7 @@ async def entrypoint(ctx: JobContext) -> None:
         llm=google.realtime.RealtimeModel(
             model=os.environ.get("GEMINI_LIVE_MODEL", "gemini-3.8-live"),
             vertexai=True,  # Gemini Enterprise Agent Platform, service-account sign-in (D15)
-            project=os.environ.get("GCP_PROJECT_ID"),
+            project=os.environ.get("GCP_PROJECT_ID") or "vocalvyapar",
             location=os.environ.get("GCP_REGION", "asia-south1"),
             # TODO(Niranjan): context_window_compression + session_resumption for D19 (one session per app user)
         )
@@ -184,15 +387,15 @@ async def entrypoint(ctx: JobContext) -> None:
         elif ev.old_state == "speaking":
             ctx_task(events.turn("agent_ended"))
 
-    await session.start(
-        room=ctx.room,
-        agent=CounterAgent(
-            instructions=build_instructions(language),
-            drafts=drafts,
-            events=events,
-            ledger=ledger,
-        ),
+    agent = CounterAgent(
+        instructions=build_instructions(language),
+        language=language,
+        drafts=drafts,
+        events=events,
+        ledger=ledger,
     )
+    ctx.add_shutdown_callback(agent.aclose)
+    await session.start(room=ctx.room, agent=agent)
     await events.resync("ready", role, language)
 
 
