@@ -21,6 +21,7 @@ from vv_agent.draft import DraftState, DraftStatus, DraftUpdater, Intent, Paymen
 from vv_agent.events import TOPIC, EventEmitter
 from vv_agent.ledger import LedgerApiError, LedgerClient
 from vv_agent.prompts import LANGUAGE_NAMES, build_instructions
+from vv_agent.tool_args import normalize_product_names
 
 load_dotenv()
 
@@ -273,6 +274,27 @@ class CounterAgent(Agent):
             self._poll_pending_approval(approval_id, draft_id, reason)
         )
         return result
+
+    @function_tool
+    async def lookup_product(self, names: list[str]) -> dict[str, Any]:
+        """Find products matching one or more spoken names.
+
+        Send every product name the shopkeeper mentioned in this call. Ask
+        which product they mean when a result has several close matches.
+
+        Args:
+            names: Product names exactly as heard, in any supported script.
+        """
+        try:
+            normalized_names = normalize_product_names(names)
+        except ValueError as exc:
+            raise ToolError(str(exc)) from exc
+
+        return await self._call_ledger_tool(
+            "lookup_product",
+            {"names": normalized_names},
+            "Product lookup finished",
+        )
 
     @function_tool
     async def update_draft(

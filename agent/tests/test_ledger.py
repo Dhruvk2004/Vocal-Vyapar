@@ -52,6 +52,25 @@ def test_post_tool_sends_worker_identity_headers_and_body():
     asyncio.run(run())
 
 
+def test_post_tool_sends_product_names_as_a_batch():
+    async def run() -> None:
+        names = ["பார்லே ஜி", "నీళ్ల బాటిల్"]
+
+        async def handler(request: httpx.Request) -> httpx.Response:
+            assert request.url == "https://ledger.example/tools/lookup_product"
+            assert json.loads(request.content) == {"names": names}
+            return httpx.Response(200, json={"results": []})
+
+        async def token() -> str:
+            return "vm-id-token"
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
+            ledger = LedgerClient("https://ledger.example", "uid-ramu", token, client=http)
+            assert await ledger.post_tool("lookup_product", {"names": names}) == {"results": []}
+
+    asyncio.run(run())
+
+
 def test_post_tool_exposes_only_contract_error_code():
     async def run() -> None:
         async def handler(_: httpx.Request) -> httpx.Response:
