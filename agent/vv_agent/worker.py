@@ -150,6 +150,50 @@ class CounterAgent(Agent):
             or not isinstance(result.get("warnings"), list)
         ):
             raise ToolError("ledger_bad_response")
+
+    @function_tool
+    async def restock(self, items: list[dict[str, Any]]) -> dict[str, Any]:
+        """Record a confirmed restock using product ids and whole-number quantities.
+
+        Args:
+            items: One to thirty lines with product_id and qty from the product lookup and shopkeeper.
+        """
+        if not isinstance(items, list) or not 1 <= len(items) <= 30:
+            raise ToolError("provide between 1 and 30 restock items")
+
+        normalized_items: list[dict[str, Any]] = []
+        for item in items:
+            if not isinstance(item, dict):
+                raise ToolError("each restock item must include product_id and qty")
+            product_id = item.get("product_id")
+            qty = item.get("qty")
+            if not isinstance(product_id, str) or not product_id.strip():
+                raise ToolError("restock product id is required")
+            if isinstance(qty, bool) or not isinstance(qty, int) or qty < 1:
+                raise ToolError("restock quantity must be a whole number greater than zero")
+            normalized_items.append({"product_id": product_id.strip(), "qty": qty})
+
+        result = await self._call_ledger_tool(
+            "restock",
+            {"draft_id": self._drafts.draft.draft_id, "items": normalized_items},
+            "Restock completed",
+        )
+        txn_id = result.get("txn_id")
+        restocked_items = result.get("items")
+        if not isinstance(txn_id, str) or not txn_id or not isinstance(restocked_items, list):
+            raise ToolError("ledger_bad_response")
+        for item in restocked_items:
+            if (
+                not isinstance(item, dict)
+                or not isinstance(item.get("product_id"), str)
+                or not isinstance(item.get("name"), str)
+                or isinstance(item.get("qty"), bool)
+                or not isinstance(item.get("qty"), int)
+                or isinstance(item.get("stock_left"), bool)
+                or not isinstance(item.get("stock_left"), int)
+            ):
+                raise ToolError("ledger_bad_response")
+
         await self._drafts.clear()
         return result
 

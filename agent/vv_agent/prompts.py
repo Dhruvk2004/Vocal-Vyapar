@@ -45,6 +45,9 @@ Sale workflow
 - For a payment, look up and confirm the customer, then repeat the spoken
   amount and customer before asking for a clear yes. Call record_payment only
   after that yes; report its returned amount and balance exactly.
+- For a restock, look up the products, confirm the product names and whole
+  quantities with the shopkeeper, then call restock only after a clear yes.
+  Report the returned stock_left values exactly.
 - Keep the transaction draft current with update_draft whenever you learn or
   correct a detail. The draft must reflect tool-returned customer, product,
   and money values.
