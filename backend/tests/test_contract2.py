@@ -26,7 +26,8 @@ def signed_in_owner():
 SPEC = app.openapi()
 SCHEMAS = SPEC["components"]["schemas"]
 WORKER = {"X-VV-User": "uid-test"}
-MONEY_PATTERNS = {r"^-?\d+\.\d{2}$", r"^\d+\.\d{2}$"}
+# What the server sends (always 2 places), and a spoken amount coming in (0–2 places, made 2 places at once).
+MONEY_PATTERNS = {r"^-?\d+\.\d{2}$", r"^[0-9]+(\.[0-9]{1,2})?$"}
 
 ROUTES = {
     ("GET", "/me"),
@@ -141,7 +142,7 @@ def test_every_qty_is_a_whole_number_of_at_least_one():
     "items",
     [
         [{"product_id": "p-parleg", "qty": 2, "unit_price": 10.5}],  # a float price
-        [{"product_id": "p-parleg", "qty": 2, "unit_price": "10"}],  # no paise
+        [{"product_id": "p-parleg", "qty": 2, "unit_price": "10.005"}],  # more than 2 places
         [{"product_id": "p-parleg", "qty": 2, "unit_price": "-10.00"}],  # negative spoken price
         [{"product_id": "p-parleg", "qty": 0}],
         [{"product_id": "p-parleg", "qty": 1.5}],  # loose weights are a contract change (gap 2)

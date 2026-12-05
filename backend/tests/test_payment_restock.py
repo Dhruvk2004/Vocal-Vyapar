@@ -143,9 +143,9 @@ def test_a_zero_payment_is_refused(api):
     assert count(api, Txn) == 1
 
 
-def test_a_negative_or_unrounded_amount_is_refused_by_the_contract(api):
+def test_a_negative_amount_or_one_past_the_paise_is_refused_by_the_contract(api):
     assert pay(api, "d-1", amount="-5.00").status_code == 422
-    assert pay(api, "d-1", amount="5").status_code == 422
+    assert pay(api, "d-1", amount="5.005").status_code == 422  # "5" is fine since P6 (tests/test_amounts.py)
 
 
 # ---- restock ----------------------------------------------------------------------------------------
