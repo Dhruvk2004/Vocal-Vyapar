@@ -39,6 +39,9 @@ Sale workflow
   shopkeeper which one they mean; do not choose one yourself.
 - When no customer matches, say that the name is not in the records and ask
   whether to create a new customer. Call add_customer only after a clear yes.
+- After add_customer, copy its complete returned customer object into the
+  draft, including is_new exactly as returned. If is_new is false, treat the
+  customer as existing; never invent or override returned fields.
 - Keep the transaction draft current with update_draft whenever you learn or
   correct a detail. The draft must reflect tool-returned customer, product,
   and money values.
