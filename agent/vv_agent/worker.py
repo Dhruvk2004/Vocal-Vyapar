@@ -99,6 +99,24 @@ class CounterAgent(Agent):
             "Customer lookup finished",
         )
 
+    @function_tool
+    async def add_customer(self, name: str) -> dict[str, Any]:
+        """Create or retrieve a customer after the shopkeeper clearly agrees.
+
+        Copy the complete returned customer object into the draft. The Ledger
+        API supplies the id, due, credit limit, and whether it is new.
+
+        Args:
+            name: The customer name the shopkeeper agreed to add, in any script.
+        """
+        if not name.strip():
+            raise ToolError("customer name is required")
+        return await self._call_ledger_tool(
+            "add_customer",
+            {"name": name.strip()},
+            "Customer creation completed",
+        )
+
     @staticmethod
     def _saved_event_values(
         saved: object,
