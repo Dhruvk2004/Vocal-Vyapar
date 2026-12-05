@@ -209,6 +209,26 @@ class CounterAgent(Agent):
         if not isinstance(txn_id, str) or not txn_id or not isinstance(total, str):
             raise ToolError("ledger_bad_response")
         await self._events.undone(txn_id, total)
+
+    @function_tool
+    async def show_bill(self, txn_id: str | None = None) -> dict[str, Any]:
+        """Fetch a saved bill from the Ledger API for the shopkeeper."""
+        if txn_id is not None and (not isinstance(txn_id, str) or not txn_id.strip()):
+            raise ToolError("transaction id must be a non-empty string")
+        result = await self._call_ledger_tool(
+            "show_bill",
+            {"txn_id": txn_id.strip() if txn_id is not None else None},
+            "Bill retrieved",
+        )
+        payment = result.get("payment")
+        if (
+            not isinstance(result.get("txn_id"), str)
+            or not isinstance(result.get("total"), str)
+            or payment not in ("cash", "credit")
+            or (result.get("customer") is not None and not isinstance(result.get("customer"), str))
+            or (result.get("total_due") is not None and not isinstance(result.get("total_due"), str))
+        ):
+            raise ToolError("ledger_bad_response")
         return result
 
     @staticmethod
