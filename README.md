@@ -74,7 +74,7 @@ Prototype-stage rubric from the [contest page](https://hack2skill.com/event/buil
 | 25% | **Product quality & execution:** whether the prototype works, how it's built, and how complete the demo is | Read-back before every save; money worked out only on the server, in exact decimals (rule 3); undo, duplicate and unusual-rate checks; idempotent saves. Each part is built against written contracts (`AGENTS.md`), and `make smoke` runs the contract check plus the backend, agent and app tests. The demo follows 15 scripted scenarios with pass marks ([`context/test-scenarios.md`](context/test-scenarios.md)) |
 | 20% | **Innovation & presentation:** originality of the approach and clarity of the demo video | A voice-only counter: no forms, no typing. A live action log shows each tool step and the reply time of every turn (contract 1, `turn.latency_ms`). The owner approves a helper's sale from a push while the call waits. The 1–2 minute video is recorded live from the scenarios |
 | 10% | **User Generated Content:** how well the team shares its build journey through posts, videos or write-ups, and their reach | LinkedIn build posts tagging Google Cloud, YourStory and Hack2skill, with #BuildwithGemini |
-| Judges' ask | Code-switching, barge-in, a noisy counter, measured latency | Scenarios S05 and S07 (language switch), S08 (barge-in and background talk); reply time on screen for every turn, with the median and worst per run |
+| Judges' ask | Code-switching, barge-in, a noisy counter, measured latency | Scenarios D2 and D3 (language switch), D4 (barge-in and background talk), D5 (noisy counter); reply time on screen for every turn, with the median and worst per run |
 
 ## Repo layout
 
