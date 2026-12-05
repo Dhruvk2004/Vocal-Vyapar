@@ -14,48 +14,42 @@ to the owner's phone for Approve or Reject. The app shows every step the agent t
 Everyone signs in with email or Google; a helper joins the owner's shop with a 6-character shop code.
 
 ```mermaid
-flowchart LR
-    subgraph Counter["1 · At the counter"]
-        App["📱 Vocal Vyapar app<br/>Shopkeeper speaks"]
-        Owner["👤 Owner<br/>Reviews risky entries"]
-    end
+%%{init: {"flowchart": {"nodeSpacing": 70, "rankSpacing": 75}, "themeVariables": {"fontSize": "18px"}}}%%
+flowchart TB
+    Shopkeeper["1 · Shopkeeper or helper<br/>Speaks naturally"]
+    App["2 · Vocal Vyapar app<br/>Captures and plays voice"]
+    Room["3 · LiveKit Cloud<br/>Carries the live audio"]
+    Worker["4 · Agent worker · Compute Engine<br/>Joins the room and runs tool wrappers"]
+    Gemini["5 · Gemini 3.8 Live<br/>Understands, asks, and responds"]
+    API["6 · Ledger API · Cloud Run<br/>Validates and handles business rules"]
+    DB[("7 · Cloud SQL<br/>PostgreSQL ledgers")]
+    Owner["8 · Owner app<br/>Reviews risky helper entries"]
 
-    subgraph Voice["2 · Voice connection"]
-        Room["🔊 LiveKit Cloud<br/>WebRTC room"]
-    end
-
-    subgraph Agent["3 · Voice agent"]
-        Worker["🤖 Agent worker<br/>LiveKit Agents · Compute Engine"]
-        Gemini["✨ Gemini 3.8 Live<br/>Understands and replies in audio"]
-    end
-
-    subgraph Ledger["4 · Trusted business records"]
-        API["🧾 Ledger API<br/>FastAPI · Cloud Run"]
-        DB[("🗄️ Cloud SQL<br/>PostgreSQL")]
-    end
-
-    App <-->|"Live voice · WebRTC"| Room
+    Shopkeeper -->|"Speaks"| App
+    App -->|"POST /livekit/token<br/>Firebase ID token"| API
+    API -->|"Room URL + 10-minute token"| App
+    API -.->|"Configures room grant +<br/>agent dispatch"| Room
+    App <-->|"Live audio · WebRTC"| Room
     Room <-->|"Audio stream"| Worker
     Worker <-->|"Native audio · tool requests"| Gemini
-    Worker -->|"Authenticated HTTPS tool calls"| API
-    API -->|"Validated ledger reads and writes"| DB
-    Worker -->|"Live action log · contract-1 events"| App
+    Worker -->|"Authenticated HTTPS tool call<br/>Google ID token + X-VV-User"| API
+    API -->|"Validated reads and writes"| DB
+    API -->|"Authoritative tool result"| Worker
+    Worker -->|"Contract-1 events · agent-events topic"| Room
+    Room -->|"Agent events"| App
     API -->|"Approval notification · FCM"| Owner
     Owner -->|"Approve or reject"| API
-    Worker -.->|"Checks approval status"| API
+    Worker -.->|"GET approval status every 2 seconds"| API
 
-    classDef counter fill:#E8F4FF,stroke:#2780C3,color:#123B5D,stroke-width:2px
-    classDef voice fill:#E9F8F1,stroke:#23966A,color:#124B37,stroke-width:2px
-    classDef agent fill:#F2ECFF,stroke:#7B55C7,color:#38215F,stroke-width:2px
-    classDef ledger fill:#FFF3DF,stroke:#D38A22,color:#603C0B,stroke-width:2px
-    class App,Owner counter
+    classDef counter fill:#E8F4FF,stroke:#2780C3,color:#123B5D,stroke-width:3px,font-size:18px
+    classDef voice fill:#E9F8F1,stroke:#23966A,color:#124B37,stroke-width:3px,font-size:18px
+    classDef agent fill:#F2ECFF,stroke:#7B55C7,color:#38215F,stroke-width:3px,font-size:18px
+    classDef ledger fill:#FFF3DF,stroke:#D38A22,color:#603C0B,stroke-width:3px,font-size:18px
+    class Shopkeeper,App,Owner counter
     class Room voice
     class Worker,Gemini agent
     class API,DB ledger
-    style Counter fill:#F7FBFF,stroke:#A8D4F2,stroke-width:1px
-    style Voice fill:#F6FCF8,stroke:#A9DDC2,stroke-width:1px
-    style Agent fill:#FBF9FF,stroke:#C9B9EB,stroke-width:1px
-    style Ledger fill:#FFFCF5,stroke:#F0D39D,stroke-width:1px
+    linkStyle default stroke-width:2px
 ```
 
 **In short:** the shopkeeper speaks → the worker talks with Gemini → the Ledger API handles exact prices and saves → the app and owner see the result.
