@@ -38,3 +38,10 @@ def test_prompt_requires_restock_confirmation_and_uses_ledger_stock():
 
     assert "call restock only after a clear yes" in prompt
     assert "Report the returned stock_left values exactly." in prompt
+
+
+def test_prompt_requires_confirmation_for_undo_and_uses_ledger_result():
+    prompt = build_instructions("hi")
+
+    assert "ask for a clear yes, then call undo_last" in prompt
+    assert "use the returned txn_id and total." in prompt

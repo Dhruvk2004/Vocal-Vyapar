@@ -195,6 +195,20 @@ class CounterAgent(Agent):
                 raise ToolError("ledger_bad_response")
 
         await self._drafts.clear()
+
+    @function_tool
+    async def undo_last(self) -> dict[str, Any]:
+        """Undo the caller's own latest ledger entry from today after clear confirmation."""
+        result = await self._call_ledger_tool(
+            "undo_last",
+            {},
+            "Latest ledger entry undone",
+        )
+        txn_id = result.get("txn_id")
+        total = result.get("total")
+        if not isinstance(txn_id, str) or not txn_id or not isinstance(total, str):
+            raise ToolError("ledger_bad_response")
+        await self._events.undone(txn_id, total)
         return result
 
     @staticmethod
