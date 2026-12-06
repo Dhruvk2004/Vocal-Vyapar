@@ -1,5 +1,6 @@
 // The account screens through the whole app (D24, contract 3): signed out, sign-in and sign-up
-// checks, wrong password, forgot password, Google, the shop code (wrong, then right), a refused
+// checks, wrong password, forgot password, Google, own or work in a shop, creating a shop and its
+// code, the shop code (wrong, then right), a refused
 // account, the server not answering, and the role and shop shown from the server's answer.
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -12,6 +13,7 @@ import 'package:vocal_vyapar/account/fake_account.dart';
 import 'package:vocal_vyapar/api/ledger_http.dart';
 import 'package:vocal_vyapar/language/call_language.dart';
 import 'package:vocal_vyapar/main.dart';
+import 'package:vocal_vyapar/screens/account/shop_setup_screens.dart';
 
 class TestApp {
   /// Every demo account already named unless [names] says otherwise ("Your name" tests).
@@ -47,6 +49,18 @@ Future<TestApp> pumpApp(
   );
   await tester.pumpAndSettle();
   return a;
+}
+
+/// From the role question to the code field.
+Future<void> pickHelper(WidgetTester tester) async {
+  await tester.tap(find.text(ShopRoleScreen.helperLabel));
+  await tester.pumpAndSettle();
+}
+
+/// From the role question to the shop-name field.
+Future<void> pickOwner(WidgetTester tester) async {
+  await tester.tap(find.text(ShopRoleScreen.ownerLabel));
+  await tester.pumpAndSettle();
 }
 
 Finder field(String label) => find.widgetWithText(TextFormField, label);
@@ -160,8 +174,10 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, 'Create account'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Join your shop'), findsOneWidget);
+      expect(find.text(ShopRoleScreen.title), findsOneWidget);
       expect(find.text('Signed in as ravi@demo.test'), findsOneWidget);
+      await pickHelper(tester);
+      expect(find.text('Join your shop'), findsOneWidget);
 
       await tester.enterText(find.byType(TextField), 'zzzzzz');
       expect(find.text('ZZZZZZ'), findsOneWidget, reason: 'typed in capitals');
@@ -190,22 +206,32 @@ void main() {
       final app = TestApp();
       await app.auth.signInWithGoogle();
       await pumpApp(tester, app: app);
+      await pickHelper(tester);
       await tester.enterText(find.byType(TextField), 'k7-m2 qx9!');
       await tester.pump();
       expect(find.text('K7M2QX'), findsOneWidget);
     });
 
-    testWidgets('Google with no shop goes to the code; sign out goes back', (
+    testWidgets('Google with no shop asks own or work; back; sign out', (
       tester,
     ) async {
       await pumpApp(tester);
       await tester.tap(find.text('Continue with Google'));
       await tester.pumpAndSettle();
-      expect(find.text('Join your shop'), findsOneWidget);
+      expect(find.text(ShopRoleScreen.title), findsOneWidget);
       expect(
         find.text('Signed in as ${DemoAccounts.googleEmail}'),
         findsOneWidget,
       );
+      await pickHelper(tester);
+      expect(find.text('Join your shop'), findsOneWidget);
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      await pickOwner(tester);
+      expect(find.text(CreateShopScreen.title), findsOneWidget);
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(find.text(ShopRoleScreen.title), findsOneWidget);
 
       await tester.tap(find.text('Sign out'));
       await tester.pumpAndSettle();
@@ -451,6 +477,7 @@ void main() {
       );
       await demo.auth.signInWithGoogle();
       await pumpApp(tester, app: demo);
+      await pickHelper(tester);
       await tester.enterText(find.byType(TextField), DemoAccounts.shopCode);
       await tester.tap(find.text('Join shop'));
       await tester.pumpAndSettle();
@@ -476,6 +503,89 @@ void main() {
     });
   });
 
+  group('create your shop (POST /shops)', () {
+    Future<void> signUp(WidgetTester tester, String email) async {
+      await tester.tap(find.text('Create an account'));
+      await tester.pumpAndSettle();
+      await tester.enterText(field('Email'), email);
+      await tester.enterText(field('Password'), 'secret1');
+      await tester.tap(find.widgetWithText(FilledButton, 'Create account'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('owner names the shop, sees the code, then home as Owner', (
+      tester,
+    ) async {
+      final app = await pumpApp(tester);
+      await signUp(tester, 'gupta@demo.test');
+      await pickOwner(tester);
+
+      await tester.enterText(find.byType(TextField), '   ');
+      await tester.tap(find.text(CreateShopScreen.buttonLabel));
+      await tester.pumpAndSettle();
+      expect(find.text(AccountController.shopNameRuleMessage), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField), '  Gupta General Store ');
+      await tester.tap(find.text(CreateShopScreen.buttonLabel));
+      await tester.pumpAndSettle();
+      expect(find.text(ShopReadyScreen.title), findsOneWidget);
+      expect(find.text('Gupta General Store'), findsOneWidget);
+      final code = app.account.me!.shopCode!;
+      expect(code, matches(RegExp(r'^[A-HJ-NP-Z2-9]{6}$')));
+      expect(find.text(code), findsOneWidget);
+      expect(find.text('Shop code for helpers'), findsOneWidget);
+
+      await tester.tap(find.text(ShopReadyScreen.buttonLabel));
+      await tester.pumpAndSettle();
+      expect(find.text('Your name'), findsOneWidget, reason: 'email: no name');
+      await tester.enterText(find.byType(TextField), 'Mohan');
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      expect(find.text('Gupta General Store'), findsOneWidget);
+      expect(find.text('Owner'), findsOneWidget);
+      expect(find.text(code), findsOneWidget, reason: 'the code on home');
+    });
+
+    testWidgets('a helper joins the new shop with its code', (tester) async {
+      final app = await pumpApp(tester);
+      await signUp(tester, 'gupta@demo.test');
+      await pickOwner(tester);
+      await tester.enterText(find.byType(TextField), 'Gupta General Store');
+      await tester.tap(find.text(CreateShopScreen.buttonLabel));
+      await tester.pumpAndSettle();
+      final code = app.account.me!.shopCode!;
+      await app.account.signOut();
+      await tester.pumpAndSettle();
+
+      await signUp(tester, 'raju@demo.test');
+      await pickHelper(tester);
+      await tester.enterText(find.byType(TextField), code.toLowerCase());
+      await tester.tap(find.text('Join shop'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'Raju');
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      expect(find.text('Gupta General Store'), findsOneWidget);
+      expect(find.text('Helper'), findsOneWidget);
+      expect(find.text('Shop code for helpers'), findsNothing);
+    });
+
+    testWidgets('server not answering keeps the name and says why', (
+      tester,
+    ) async {
+      final app = await pumpApp(tester);
+      await signUp(tester, 'gupta@demo.test');
+      await pickOwner(tester);
+      await tester.enterText(find.byType(TextField), 'Gupta General Store');
+      app.api.failNext = true;
+      await tester.tap(find.text(CreateShopScreen.buttonLabel));
+      await tester.pumpAndSettle();
+      expect(find.text(AccountController.unreachableMessage), findsOneWidget);
+      expect(find.text('Gupta General Store'), findsOneWidget);
+      expect(find.text(CreateShopScreen.title), findsOneWidget);
+    });
+  });
+
   testWidgets('every account screen fits a small phone', (tester) async {
     final app = await pumpApp(tester, size: const Size(360, 640));
     await signIn(tester, DemoAccounts.ownerEmail, 'wrong');
@@ -483,9 +593,23 @@ void main() {
     await tester.pumpAndSettle();
     await app.account.signUp('ravi@demo.test', 'secret1');
     await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull, reason: 'role question');
+    await pickHelper(tester);
     await tester.enterText(find.byType(TextField), 'ZZZZZZ');
     await tester.tap(find.text('Join shop'));
     await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    await pickOwner(tester);
+    await tester.tap(find.text(CreateShopScreen.buttonLabel));
+    await tester.pumpAndSettle();
+    expect(find.text(AccountController.shopNameRuleMessage), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'Gupta General Store');
+    await tester.ensureVisible(find.text(CreateShopScreen.buttonLabel));
+    await tester.tap(find.text(CreateShopScreen.buttonLabel));
+    await tester.pumpAndSettle();
+    expect(find.text(ShopReadyScreen.title), findsOneWidget);
+    expect(tester.takeException(), isNull, reason: 'create and ready');
     await app.account.signOut();
     await tester.pumpAndSettle();
     await signIn(tester, DemoAccounts.ownerEmail, DemoAccounts.password);

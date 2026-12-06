@@ -169,3 +169,15 @@ class BusyButton extends StatelessWidget {
     );
   }
 }
+
+/// A plain top bar with only a back arrow, for the screens reached from the role question.
+PreferredSizeWidget backBar(VoidCallback? onBack) => AppBar(
+  backgroundColor: Colors.transparent,
+  elevation: 0,
+  scrolledUnderElevation: 0,
+  leading: IconButton(
+    tooltip: 'Back',
+    icon: const Icon(Icons.arrow_back),
+    onPressed: onBack,
+  ),
+);

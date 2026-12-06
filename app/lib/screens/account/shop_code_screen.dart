@@ -9,9 +9,12 @@ import '../../theme/saaf_tokens.dart';
 import 'account_parts.dart';
 
 class ShopCodeScreen extends StatefulWidget {
-  const ShopCodeScreen({super.key, required this.account});
+  const ShopCodeScreen({super.key, required this.account, this.onBack});
 
   final AccountController account;
+
+  /// Back to the role question, when reached from it.
+  final VoidCallback? onBack;
 
   @override
   State<ShopCodeScreen> createState() => _ShopCodeScreenState();
@@ -44,7 +47,9 @@ class _ShopCodeScreenState extends State<ShopCodeScreen> {
   @override
   Widget build(BuildContext context) {
     final email = widget.account.email;
-    return AccountPage(
+    final onBack = widget.onBack;
+    final page = AccountPage(
+      appBar: onBack == null ? null : backBar(_busy ? null : onBack),
       children: [
         const BrandHeader(
           title: 'Join your shop',
@@ -107,6 +112,14 @@ class _ShopCodeScreenState extends State<ShopCodeScreen> {
           ),
         ),
       ],
+    );
+    if (onBack == null) return page;
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && !_busy) onBack();
+      },
+      child: page,
     );
   }
 }

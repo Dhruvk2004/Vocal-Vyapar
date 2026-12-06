@@ -1,5 +1,5 @@
 // The app's front door (owner: Dhruv): shows the screen for where the account stands
-// ([AccountController]): splash, sign-in, shop code, your name, a problem page, or the app itself.
+// ([AccountController]): splash, sign-in, own or work in a shop (create it, or its code), the new shop's code, your name, a problem page, or the app itself.
 import 'package:flutter/material.dart';
 
 import '../../account/account_api.dart';
@@ -8,7 +8,7 @@ import '../../brand/vocal_vyapar_logo.dart';
 import '../../theme/saaf_tokens.dart';
 import 'account_parts.dart';
 import 'name_screen.dart';
-import 'shop_code_screen.dart';
+import 'shop_setup_screens.dart';
 import 'sign_in_screen.dart';
 
 class AccountGate extends StatefulWidget {
@@ -78,7 +78,8 @@ class _AccountGateState extends State<AccountGate> {
           account: account,
           demoHint: widget.demoHint,
         ),
-        AccountStatus.needsShopCode => ShopCodeScreen(account: account),
+        AccountStatus.needsShopCode => NoShopScreen(account: account),
+        AccountStatus.shopCreated => ShopReadyScreen(account: account),
         AccountStatus.needsName => NameScreen(account: account),
         AccountStatus.ready => widget.home(context, account.me!),
         AccountStatus.failed => AccountProblemScreen(

@@ -1,5 +1,6 @@
 // The account half of contract 3 (AGENTS.md), owner: Dhruv. `GET /me` says who the signed-in
-// account is in which shop; `POST /shops/join {code}` makes it a helper there. The role always
+// account is in which shop; `POST /shops/join {code}` makes it a helper there; `POST /shops {name}`
+// creates a shop with it as the owner. The role always
 // comes from these answers, never from the phone (D24). P1 runs on [FakeAccountApi]; the HTTP
 // client that sends the Firebase ID token arrives with the call in P2.
 abstract interface class AccountApi {
@@ -14,6 +15,12 @@ abstract interface class AccountApi {
   /// Returns the same answer as [me]. Throws 422 for a name the server won't take (see
   /// [PersonName]) and `not_member` (404), so call it only once [me] has answered.
   Future<Me> setName(String name);
+
+  /// `POST /shops {name}`: a new shop with this account as its owner. It starts as a copy of the
+  /// demo shop's products and customers, so a sale works by voice at once. Throws
+  /// `already_member` (409) when the account is in any shop, 422 for a name the server won't take
+  /// (see [ShopName]). [me] then answers with the owner role and the code.
+  Future<CreateShopResult> createShop(String name);
 }
 
 enum ShopRole {
@@ -88,6 +95,26 @@ class JoinResult {
   final ShopRole role;
 }
 
+/// `POST /shops`: `{shop_id, shop_name, code, role: "owner"}`.
+class CreateShopResult {
+  const CreateShopResult({
+    required this.shopId,
+    required this.shopName,
+    required this.code,
+  });
+
+  factory CreateShopResult.fromJson(Map<String, Object?> json) =>
+      CreateShopResult(
+        shopId: _string(json, 'shop_id'),
+        shopName: _string(json, 'shop_name'),
+        code: _string(json, 'code'),
+      );
+
+  final String shopId;
+  final String shopName;
+  final String code;
+}
+
 String _string(Map<String, Object?> json, String key) {
   final value = json[key];
   if (value is String && value.isNotEmpty) return value;
@@ -114,6 +141,19 @@ class AccountApiException implements Exception {
 /// Characters are counted as the server (Python) counts them, so a Devanagari or Tamil name
 /// isn't cut short by Dart's UTF-16 length.
 abstract final class PersonName {
+  static const maxLength = 40;
+
+  static String normalize(String typed) => typed.trim();
+
+  static bool isValid(String name) {
+    final length = name.runes.length;
+    return length >= 1 && length <= maxLength;
+  }
+}
+
+/// A shop's name for `POST /shops`: trimmed, 1–40 characters, the server's rule, counted as
+/// [PersonName] counts.
+abstract final class ShopName {
   static const maxLength = 40;
 
   static String normalize(String typed) => typed.trim();
