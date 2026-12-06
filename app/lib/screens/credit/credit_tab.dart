@@ -11,7 +11,15 @@ import '../../ui/display_format.dart';
 import '../home/home_parts.dart';
 
 class CreditTab extends StatelessWidget {
-  const CreditTab({super.key, required this.credit, this.onSpeak});
+  const CreditTab({
+    super.key,
+    required this.credit,
+    this.onSpeak,
+    this.onShareStatement,
+  });
+
+  /// Sends a customer's statement as a PDF (S28). No button when null.
+  final void Function(CreditCustomer customer)? onShareStatement;
 
   final ReadLoader<CreditList> credit;
 
@@ -68,7 +76,12 @@ class CreditTab extends StatelessWidget {
                   ),
                   const SizedBox(height: 6),
                   for (final c in customers) ...[
-                    CreditRow(customer: c),
+                    CreditRow(
+                      customer: c,
+                      onShare: onShareStatement == null || c.id == null
+                          ? null
+                          : () => onShareStatement!(c),
+                    ),
                     const SizedBox(height: 2),
                   ],
                 ],
@@ -163,9 +176,12 @@ class CreditTotal extends StatelessWidget {
 
 /// One customer: initials, name and due, the limit with what's over or paid today, and the bar.
 class CreditRow extends StatelessWidget {
-  const CreditRow({super.key, required this.customer});
+  const CreditRow({super.key, required this.customer, this.onShare});
 
   final CreditCustomer customer;
+
+  /// "Share statement (PDF)"; no button when null.
+  final VoidCallback? onShare;
 
   @override
   Widget build(BuildContext context) {
@@ -258,6 +274,15 @@ class CreditRow extends StatelessWidget {
               ],
             ),
           ),
+          if (onShare != null)
+            IconButton(
+              onPressed: onShare,
+              tooltip: 'Share statement (PDF)',
+              icon: const Icon(
+                Icons.picture_as_pdf_outlined,
+                color: SaafColors.blueText,
+              ),
+            ),
         ],
       ),
     );

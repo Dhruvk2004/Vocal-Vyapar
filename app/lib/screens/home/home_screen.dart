@@ -16,6 +16,8 @@ import '../../ledger/ledger_reads.dart';
 import '../../ledger/read_loader.dart';
 import '../../ledger/today_loader.dart';
 import '../../notify/approval_pushes.dart';
+import '../../share/pdf_docs.dart';
+import '../../share/share_pdf.dart';
 import '../../theme/saaf_tokens.dart';
 import '../account/shop_code_panel.dart';
 import '../approval/approval_screen.dart';
@@ -44,6 +46,7 @@ class HomeScreen extends StatefulWidget {
     this.newSitting,
     this.approvals,
     this.pushes,
+    this.share = sharePdf,
   });
 
   /// From `GET /me`: the shop, the role (the server's, D24) and, for owners, the shop code.
@@ -60,6 +63,9 @@ class HomeScreen extends StatefulWidget {
 
   /// Approval pushes (FCM), in the Firebase build.
   final ApprovalPushes? pushes;
+
+  /// Sends a PDF to the share sheet (WhatsApp, Save to Files); swapped in tests.
+  final PdfSharer share;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -143,6 +149,7 @@ class _HomeScreenState extends State<HomeScreen> {
           newSitting: newSitting,
           shopName: widget.me.shopName,
           focus: focus,
+          onShareBill: _shareBill,
         ),
       ),
     );
@@ -160,6 +167,59 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
     if (mounted) _reload();
+  }
+
+  /// S28 as a PDF, from the Credit tab: every line that moved this customer's due, to send on
+  /// WhatsApp or save. The Ledger API sends the lines and dues; the PDF only prints them.
+  Future<void> _shareStatement(CreditCustomer customer) async {
+    final id = customer.id;
+    if (id == null) return;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text('Making ${customer.name}’s statement…'),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+    try {
+      final statement = await widget.reads.statement(id);
+      final now = DateTime.now();
+      final bytes = await statementPdf(
+        statement,
+        shopName: widget.me.shopName,
+        printedAt: now,
+      );
+      await widget.share(bytes, pdfFileName('statement', statement.name, now));
+    } catch (_) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            'Couldn’t make ${customer.name}’s statement. Try again.',
+          ),
+        ),
+      );
+    }
+  }
+
+  /// A just-saved sale's bill as a PDF, from the counter's "Saved" card: the same bill as S23,
+  /// read from the Ledger API by the saved entry's id.
+  Future<void> _shareBill(String txnId) async {
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(
+      const SnackBar(
+        content: Text('Making the bill…'),
+        duration: Duration(seconds: 2),
+      ),
+    );
+    try {
+      final bill = await widget.reads.bill(txnId);
+      final bytes = await billPdf(bill);
+      await widget.share(bytes, pdfFileName('bill', bill.customer, bill.time));
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Couldn’t make the bill. Try again.')),
+      );
+    }
   }
 
   /// S23, from a saved entry on Today or See all.
@@ -242,6 +302,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   CreditTab(
                     credit: _credit,
+                    onShareStatement: (c) => unawaited(_shareStatement(c)),
                     onSpeak: start == null
                         ? null
                         : () => unawaited(_openCounter(CounterFocus.credit)),

@@ -53,6 +53,12 @@ class HttpLedgerReads implements LedgerReads {
   Future<Bill> bill(String entryId) =>
       _read('/entries/${Uri.encodeComponent(entryId)}/bill', Bill.fromJson);
 
+  @override
+  Future<CustomerStatement> statement(String customerId) => _read(
+    '/customers/${Uri.encodeComponent(customerId)}/ledger',
+    CustomerStatement.fromJson,
+  );
+
   Future<T> _read<T>(
     String path,
     T Function(Map<String, Object?>) parse,

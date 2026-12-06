@@ -30,6 +30,10 @@ class ListReads implements LedgerReads {
 
   @override
   Future<Bill> bill(String entryId) => throw UnimplementedError();
+
+  @override
+  Future<CustomerStatement> statement(String customerId) =>
+      throw UnimplementedError();
 }
 
 void main() {

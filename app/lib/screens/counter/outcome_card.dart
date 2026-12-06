@@ -10,9 +10,12 @@ import '../../ui/display_format.dart';
 import 'bill_parts.dart';
 
 class OutcomeCard extends StatelessWidget {
-  const OutcomeCard({super.key, required this.outcome});
+  const OutcomeCard({super.key, required this.outcome, this.onShareBill});
 
   final CardOutcome outcome;
+
+  /// "Share bill (PDF)" on a saved sale, with the saved entry's id. No button when null.
+  final Future<void> Function(String txnId)? onShareBill;
 
   @override
   Widget build(BuildContext context) {
@@ -78,6 +81,23 @@ class OutcomeCard extends StatelessWidget {
           if (bill != null && bill.items.isNotEmpty)
             ItemsSummary(items: bill.items),
           ..._totals(o, bill),
+          if (o case SavedOutcome(:final saved)
+              when onShareBill != null &&
+                  bill?.intent != 'payment' &&
+                  bill?.intent != 'restock')
+            OutlinedButton.icon(
+              onPressed: () => onShareBill!(saved.txnId),
+              icon: const Icon(Icons.picture_as_pdf_outlined),
+              label: const Text('Share bill (PDF)'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: SaafColors.blueText,
+                minimumSize: const Size.fromHeight(SaafShape.minTap),
+                side: const BorderSide(color: SaafColors.frame, width: 1.5),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(SaafShape.cardRadius),
+                ),
+              ),
+            ),
         ],
       ),
     );

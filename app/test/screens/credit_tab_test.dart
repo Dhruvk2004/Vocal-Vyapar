@@ -38,6 +38,7 @@ void main() {
     WidgetTester tester,
     Future<CreditList> Function() read, {
     VoidCallback? onSpeak,
+    void Function(CreditCustomer)? onShareStatement,
     Size size = const Size(390, 844),
   }) async {
     tester.view.physicalSize = size;
@@ -53,7 +54,11 @@ void main() {
       MaterialApp(
         theme: buildSaafTheme(),
         home: Scaffold(
-          body: CreditTab(credit: loader, onSpeak: onSpeak),
+          body: CreditTab(
+            credit: loader,
+            onSpeak: onSpeak,
+            onShareStatement: onShareStatement,
+          ),
         ),
       ),
     );
@@ -61,6 +66,39 @@ void main() {
     await tester.pumpAndSettle();
     return loader;
   }
+
+  testWidgets('each customer with an id has a statement button', (
+    tester,
+  ) async {
+    final asked = <String>[];
+    await pump(
+      tester,
+      () async => const CreditList(
+        totalDue: '250.00',
+        customersWithDues: 2,
+        overLimit: 0,
+        customers: [
+          CreditCustomer(
+            id: 'c-khan',
+            name: 'Khan bhai',
+            due: '210.00',
+            limit: '250.00',
+          ),
+          CreditCustomer(name: 'No id', due: '40.00', limit: '100.00'),
+        ],
+      ),
+      onShareStatement: (c) => asked.add(c.name),
+    );
+    final buttons = find.byTooltip('Share statement (PDF)');
+    expect(buttons, findsOneWidget);
+    await tester.tap(buttons);
+    expect(asked, ['Khan bhai']);
+  });
+
+  testWidgets('no statement buttons without the handler', (tester) async {
+    await pump(tester, () async => shuffled);
+    expect(find.byTooltip('Share statement (PDF)'), findsNothing);
+  });
 
   testWidgets('the total, how many owe, and how many are over the limit', (
     tester,

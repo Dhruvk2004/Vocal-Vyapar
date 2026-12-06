@@ -263,6 +263,66 @@ void main() {
     expect(c.customers.last.receivedToday, '50.00');
   });
 
+  test('GET /customers/{id}/ledger reads the statement as sent', () async {
+    server = (_) async => json({
+      'id': 'c-meena',
+      'name': 'Meena didi',
+      'due': '640.00',
+      'limit': '600.00',
+      'lines': [
+        {
+          'txn_id': 't-1',
+          'time': '2026-12-01T09:00:00+05:30',
+          'kind': 'opening',
+          'amount': '550.00',
+          'items': [],
+          'entered_by': 'Pannalal',
+          'approved_by': null,
+          'running_due': '550.00',
+        },
+        {
+          'txn_id': 't-2',
+          'time': '2026-12-06T10:15:00+05:30',
+          'kind': 'sale',
+          'amount': '90.00',
+          'items': [
+            {'name': 'Parle-G', 'qty': 5},
+          ],
+          'entered_by': 'Ramu',
+          'approved_by': 'Pannalal',
+          'running_due': '640.00',
+        },
+      ],
+    });
+    final s = await reads().statement('c-meena');
+    expect(sent.single.url, _base.resolve('customers/c-meena/ledger'));
+    expect(s.name, 'Meena didi');
+    expect(s.due, '640.00');
+    expect(s.lines.map((l) => l.kind), ['opening', 'sale']);
+    expect(s.lines.last.items.single.qty, '5');
+    expect(s.lines.last.approvedBy, 'Pannalal');
+    expect(s.lines.last.runningDue, '640.00');
+  });
+
+  test('GET /credit carries each customer id for the statement', () async {
+    server = (_) async => json({
+      'total_due': '210.00',
+      'customers_with_dues': 1,
+      'over_limit': 0,
+      'customers': [
+        {
+          'id': 'c-khan',
+          'name': 'Khan bhai',
+          'due': '210.00',
+          'limit': '250.00',
+          'over_by': null,
+          'received_today': null,
+        },
+      ],
+    });
+    expect((await reads().creditList()).customers.single.id, 'c-khan');
+  });
+
   test('GET /stock reads counts, below zero included', () async {
     server = (_) async => json({
       'products': [

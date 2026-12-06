@@ -26,7 +26,11 @@ class CounterScreen extends StatefulWidget {
     this.onRetry,
     this.onStart,
     this.focus = CounterFocus.sale,
+    this.onShareBill,
   });
+
+  /// Shares a just-saved sale's bill as a PDF, by its entry id. No button when null.
+  final Future<void> Function(String txnId)? onShareBill;
 
   final CallController controller;
 
@@ -77,7 +81,11 @@ double cardMaxHeight(CallState s, double middle, {bool logExpanded = false}) {
 const double _pinnedMinHeight = 160;
 
 /// Which card the screen shows: the open sale, the sale that just ended, or an empty bill.
-Widget cardFor(CallState s, {CounterFocus focus = CounterFocus.sale}) {
+Widget cardFor(
+  CallState s, {
+  CounterFocus focus = CounterFocus.sale,
+  Future<void> Function(String txnId)? onShareBill,
+}) {
   final d = s.draft;
   final open = d != null && d.status != 'saved' && d.status != 'discarded';
   if (open) {
@@ -97,7 +105,9 @@ Widget cardFor(CallState s, {CounterFocus focus = CounterFocus.sale}) {
     );
   }
   final outcome = s.outcome;
-  if (outcome != null) return OutcomeCard(outcome: outcome);
+  if (outcome != null) {
+    return OutcomeCard(outcome: outcome, onShareBill: onShareBill);
+  }
   return BillCard(draft: null, focus: focus);
 }
 
@@ -194,7 +204,11 @@ class _CounterScreenState extends State<CounterScreen> {
   /// total in sight; with a warning on top, a finished sale, or almost no room, the whole area
   /// scrolls instead, so nothing is ever cut off.
   Widget _cardArea(BuildContext context, CallState s, BoxConstraints box) {
-    final card = cardFor(s, focus: widget.focus);
+    final card = cardFor(
+      s,
+      focus: widget.focus,
+      onShareBill: widget.onShareBill,
+    );
     final cap = cardMaxHeight(s, box.maxHeight, logExpanded: _logExpanded);
     final room = MediaQuery.textScalerOf(context).scale(_pinnedMinHeight);
     if (card is BillCard && s.error == null && cap >= room) {

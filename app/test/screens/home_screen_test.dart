@@ -94,6 +94,10 @@ class CountingReads implements LedgerReads {
     billCalls.add(entryId);
     return _inner.bill(entryId);
   }
+
+  @override
+  Future<CustomerStatement> statement(String customerId) =>
+      _inner.statement(customerId);
 }
 
 /// Pushes the test sends by hand.
