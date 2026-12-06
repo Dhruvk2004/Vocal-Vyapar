@@ -32,6 +32,7 @@ MONEY_PATTERNS = {r"^-?\d+\.\d{2}$", r"^[0-9]+(\.[0-9]{1,2})?$"}
 ROUTES = {
     ("GET", "/me"),
     ("PUT", "/me"),
+    ("POST", "/shops"),
     ("POST", "/shops/join"),
     ("POST", "/livekit/token"),
     ("POST", "/devices"),
@@ -46,9 +47,9 @@ ROUTES = {
     *{("POST", f"/tools/{name}") for name in TOOL_NAMES},
 }
 
-# Routes whose logic has landed; their behaviour is tested in their own files (test_account.py, test_livekit.py, test_lookups.py, test_total_add_customer.py, test_check_rules.py, test_commit.py).
+# Routes whose logic has landed; their behaviour is tested in their own files (test_account.py, test_create_shop.py, test_livekit.py, test_lookups.py, test_total_add_customer.py, test_check_rules.py, test_commit.py).
 BUILT = {
-    ("GET", "/me"), ("PUT", "/me"), ("POST", "/shops/join"), ("POST", "/livekit/token"),
+    ("GET", "/me"), ("PUT", "/me"), ("POST", "/shops"), ("POST", "/shops/join"), ("POST", "/livekit/token"),
     ("POST", "/tools/lookup_customer"), ("POST", "/tools/lookup_product"),
     ("POST", "/tools/calculate_total"), ("POST", "/tools/add_customer"), ("POST", "/tools/check_rules"),
     ("POST", "/tools/commit"), ("POST", "/tools/record_payment"), ("POST", "/tools/restock"),
