@@ -3,10 +3,10 @@ from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Path
 
-from app import approvals, bills, ledger, lists, today
+from app import approvals, bills, ledger, lists, statement, today
 from app.deps import AppMember, ApprovalReader, Owner, SessionDep
 from app.money import money_str
-from app.routers._stub import errors, not_built
+from app.routers._stub import errors
 from app.schemas import reads as r
 from app.schemas.common import RuleWarning
 
@@ -125,10 +125,34 @@ def bill(entry_id: Id, member: AppMember, session: SessionDep):
     )
 
 
-@router.get("/customers/{customer_id}/ledger", response_model=r.CustomerLedger, responses=errors(**_OWNER, _404="not_found", unbuilt=True))
-async def customer_ledger(customer_id: Id, owner: Owner):
-    """S28, optional: built last, dropped first."""
-    raise not_built()
+@router.get("/customers/{customer_id}/ledger", response_model=r.CustomerLedger, responses=errors(**_OWNER, _404="not_found"))
+def customer_ledger(customer_id: Id, owner: Owner, session: SessionDep):
+    """S28, owner only: one customer's statement, oldest first. The opening due (if any), then every saved
+    sale (credit or cash), payment and undo; `running_due` is the due after each line, so the last equals
+    `due`. A held sale shows only once approved. Another shop's customer is `not_found` (app/statement.py)."""
+    try:
+        s = statement.statement(session, shop_id=owner.shop_id, customer_id=customer_id)
+    except statement.NotFound:
+        raise NOT_FOUND from None
+    return r.CustomerLedger(
+        id=s.id,
+        name=s.name,
+        due=money_str(s.due),
+        limit=money_str(s.limit),
+        lines=[
+            r.LedgerLine(
+                txn_id=l.txn_id,
+                time=l.time,
+                kind=l.kind,
+                amount=money_str(l.amount),
+                items=[r.EntryItem(name=name, qty=qty) for name, qty in l.items],
+                entered_by=l.entered_by,
+                approved_by=l.approved_by,
+                running_due=money_str(l.running_due),
+            )
+            for l in s.lines
+        ],
+    )
 
 
 @router.get("/approvals/{approval_id}", response_model=r.ApprovalDetail, responses=errors(**_OWNER, _404="not_found"))

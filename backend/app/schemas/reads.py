@@ -156,8 +156,10 @@ class DecisionOut(Strict):
 class LedgerLine(Strict):
     txn_id: str
     time: AwareDatetime
-    kind: Literal["sale", "payment", "undo"]
-    amount: Money
+    kind: Literal["opening", "sale", "payment", "undo"] = Field(
+        description="opening: the due the shop started with (first line, when there was one). undo: a reversal."
+    )
+    amount: Money = Field(description="Never negative. For opening, that customer's opening due.")
     items: list[EntryItem]
     entered_by: str = Field(description=FALLBACK_NAME.format(who="whoever spoke it"))
     approved_by: str | None = None

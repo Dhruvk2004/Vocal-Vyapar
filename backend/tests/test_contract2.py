@@ -55,7 +55,7 @@ BUILT = {
     ("POST", "/tools/undo_last"), ("POST", "/tools/show_bill"),
     ("POST", "/devices"), ("GET", "/approvals/{approval_id}"), ("POST", "/approvals/{approval_id}/decision"),
     ("GET", "/entries/today"), ("GET", "/summary/today"), ("GET", "/credit"), ("GET", "/stock"),
-    ("GET", "/entries/{entry_id}/bill"),
+    ("GET", "/entries/{entry_id}/bill"), ("GET", "/customers/{customer_id}/ledger"),
 }
 
 # Every field that carries money, by name. A new money field must be added here.
