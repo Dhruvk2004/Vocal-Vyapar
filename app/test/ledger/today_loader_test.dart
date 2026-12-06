@@ -46,6 +46,10 @@ class ScriptedReads implements LedgerReads {
 
   @override
   Future<Bill> bill(String entryId) => throw UnimplementedError();
+
+  @override
+  Future<CustomerStatement> statement(String customerId) =>
+      throw UnimplementedError();
 }
 
 final today = DateTime(2026, 12, 3, 15);

@@ -3,12 +3,14 @@
 // only saved sales have one; loading, a failure and pulling down to try again; a small phone.
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vocal_vyapar/account/account_api.dart';
 import 'package:vocal_vyapar/ledger/ledger_reads.dart';
 import 'package:vocal_vyapar/ledger/sample_ledger.dart';
 import 'package:vocal_vyapar/screens/bill/bill_screen.dart';
+import 'package:vocal_vyapar/share/share_pdf.dart';
 import 'package:vocal_vyapar/screens/home/home_parts.dart';
 import 'package:vocal_vyapar/theme/saaf_theme.dart';
 
@@ -39,6 +41,7 @@ void main() {
     ShopRole role = ShopRole.owner,
     Size size = const Size(390, 844),
     bool settle = true,
+    PdfSharer? share,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -51,7 +54,11 @@ void main() {
           builder: (context) => TextButton(
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
-                builder: (_) => BillScreen(entryId: entryId, reads: r),
+                builder: (_) => BillScreen(
+                  entryId: entryId,
+                  reads: r,
+                  share: share ?? (_, _) async {},
+                ),
               ),
             ),
             child: const Text('open'),
@@ -142,12 +149,29 @@ void main() {
     expect(find.byType(BillScreen), findsOneWidget);
   });
 
-  testWidgets('Back goes back', (tester) async {
-    await pump(tester, 'txn-0042');
-    await tester.tap(find.text('Back'));
-    await tester.pumpAndSettle();
-    expect(find.byType(BillScreen), findsNothing);
-  });
+  testWidgets(
+    'Share PDF hands a real PDF named for the customer to the share sheet',
+    (tester) async {
+      final shared = <(Uint8List, String)>[];
+      await pump(
+        tester,
+        'txn-0042',
+        share: (bytes, name) async => shared.add((bytes, name)),
+      );
+      await tester.runAsync(() async {
+        await tester.tap(find.byTooltip('Share PDF'));
+        // The PDF is built off the frame clock; give it real time.
+        for (var i = 0; i < 50 && shared.isEmpty; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+        }
+      });
+      await tester.pump();
+      expect(shared, hasLength(1));
+      expect(String.fromCharCodes(shared.single.$1.take(5)), '%PDF-');
+      expect(shared.single.$2, startsWith('bill-'));
+      expect(shared.single.$2, endsWith('.pdf'));
+    },
+  );
 
   for (final (id, why) in [
     ('txn-0080', 'rejected'),

@@ -10,15 +10,25 @@ import 'package:flutter/material.dart';
 
 import '../../ledger/ledger_reads.dart';
 import '../../ledger/read_loader.dart';
+import '../../share/pdf_docs.dart';
+import '../../share/share_pdf.dart';
 import '../../theme/saaf_tokens.dart';
 import '../../ui/display_format.dart';
 import '../home/home_parts.dart';
 
 class BillScreen extends StatefulWidget {
-  const BillScreen({super.key, required this.entryId, required this.reads});
+  const BillScreen({
+    super.key,
+    required this.entryId,
+    required this.reads,
+    this.share = sharePdf,
+  });
 
   final String entryId;
   final LedgerReads reads;
+
+  /// Sends the bill's PDF to the share sheet (WhatsApp, Save to Files).
+  final PdfSharer share;
 
   @override
   State<BillScreen> createState() => _BillScreenState();
@@ -43,6 +53,24 @@ class _BillScreenState extends State<BillScreen> {
     super.dispose();
   }
 
+  bool _sharing = false;
+
+  /// The bill as a PDF, to send on WhatsApp or save. Numbers exactly as on screen.
+  Future<void> _sharePdf(Bill bill) async {
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _sharing = true);
+    try {
+      final bytes = await billPdf(bill);
+      await widget.share(bytes, pdfFileName('bill', bill.customer, bill.time));
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Couldn’t make the PDF. Try again.')),
+      );
+    } finally {
+      if (mounted) setState(() => _sharing = false);
+    }
+  }
+
   void _showCustomer(Bill bill) => Navigator.of(context).push(
     MaterialPageRoute<void>(
       fullscreenDialog: true,
@@ -58,6 +86,25 @@ class _BillScreenState extends State<BillScreen> {
         surfaceTintColor: SaafColors.screen,
         titleSpacing: 0,
         shape: const Border(bottom: BorderSide(color: SaafColors.divider)),
+        actions: [
+          ListenableBuilder(
+            listenable: _bill,
+            builder: (context, _) {
+              final bill = _bill.value;
+              return IconButton(
+                onPressed: bill == null || _sharing
+                    ? null
+                    : () => _sharePdf(bill),
+                tooltip: 'Share PDF',
+                icon: const Icon(
+                  Icons.picture_as_pdf_outlined,
+                  color: SaafColors.blueText,
+                ),
+              );
+            },
+          ),
+          const SizedBox(width: 8),
+        ],
         title: Text(
           'Bill',
           style: SaafType.row.copyWith(

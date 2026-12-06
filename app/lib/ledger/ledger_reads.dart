@@ -24,6 +24,9 @@ abstract interface class LedgerReads {
 
   /// One saved sale's bill (S23), owner or helper; `not_found` for an entry with no bill.
   Future<Bill> bill(String entryId);
+
+  /// Owner only: one customer's statement (S28), every line that moved their due, oldest first.
+  Future<CustomerStatement> statement(String customerId);
 }
 
 enum PaymentKind {
@@ -207,6 +210,7 @@ class CreditList {
 @immutable
 class CreditCustomer {
   const CreditCustomer({
+    this.id,
     required this.name,
     required this.due,
     required this.limit,
@@ -215,12 +219,16 @@ class CreditCustomer {
   });
 
   factory CreditCustomer.fromJson(Map<String, Object?> json) => CreditCustomer(
+    id: json['id'] as String?,
     name: _text(json, 'name'),
     due: _money(json, 'due'),
     limit: _money(json, 'limit'),
     overBy: _maybeMoney(json, 'over_by'),
     receivedToday: _maybeMoney(json, 'received_today'),
   );
+
+  /// For the customer's statement (S28). Null only in old sample data.
+  final String? id;
 
   final String name;
 
@@ -351,6 +359,70 @@ class Bill {
 
   /// What the customer owes now.
   final String? totalDue;
+}
+
+/// S28: one line of a customer's statement. Money as decimal strings from the server.
+@immutable
+class StatementLine {
+  const StatementLine({
+    required this.time,
+    required this.kind,
+    required this.amount,
+    required this.items,
+    required this.enteredBy,
+    required this.runningDue,
+    this.approvedBy,
+  });
+
+  factory StatementLine.fromJson(Map<String, Object?> json) => StatementLine(
+    time: _time(json, 'time'),
+    kind: _text(json, 'kind'),
+    amount: _money(json, 'amount'),
+    items: _list(
+      json,
+      'items',
+      (i) => EntryItem(_text(i, 'name'), _count(i, 'qty')),
+    ),
+    enteredBy: _text(json, 'entered_by'),
+    approvedBy: json['approved_by'] as String?,
+    runningDue: _money(json, 'running_due'),
+  );
+
+  final DateTime time;
+
+  /// `opening`, `sale`, `payment` or `undo`, as the server sent it.
+  final String kind;
+  final String amount;
+  final List<EntryItem> items;
+  final String enteredBy;
+  final String? approvedBy;
+
+  /// What the customer owed after this line.
+  final String runningDue;
+}
+
+/// S28: a customer's statement, every line that moved their due, oldest first.
+@immutable
+class CustomerStatement {
+  const CustomerStatement({
+    required this.name,
+    required this.due,
+    required this.limit,
+    required this.lines,
+  });
+
+  factory CustomerStatement.fromJson(Map<String, Object?> json) =>
+      CustomerStatement(
+        name: _text(json, 'name'),
+        due: _money(json, 'due'),
+        limit: _money(json, 'limit'),
+        lines: _list(json, 'lines', StatementLine.fromJson),
+      );
+
+  final String name;
+  final String due;
+  final String limit;
+  final List<StatementLine> lines;
 }
 
 /// Thrown when a read fails; [code] as in contract 3 (`unreachable`, `unauthenticated`, …).

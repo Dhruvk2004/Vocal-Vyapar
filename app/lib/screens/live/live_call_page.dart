@@ -20,7 +20,11 @@ class LiveCallPage extends StatefulWidget {
     this.shopName,
     this.startNow = true,
     this.focus = CounterFocus.sale,
+    this.onShareBill,
   });
+
+  /// Shares a just-saved sale's bill as a PDF; see [CounterScreen.onShareBill].
+  final Future<void> Function(String txnId)? onShareBill;
 
   /// Where the mic was opened (Home, Credit or Stock); see [CounterFocus].
   final CounterFocus focus;
@@ -111,6 +115,7 @@ class _LiveCallPageState extends State<LiveCallPage> {
           micMuted: _sitting.micMuted,
           shopName: widget.shopName,
           focus: widget.focus,
+          onShareBill: widget.onShareBill,
           onRetry: () => unawaited(_restart()),
           onStart: _sitting.phase == SittingPhase.idle
               ? () => unawaited(_sitting.start())

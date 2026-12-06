@@ -187,6 +187,38 @@ class SampleLedgerReads implements LedgerReads {
     return bill;
   }
 
+  @override
+  Future<CustomerStatement> statement(String customerId) async {
+    await _wait();
+    final now = _now();
+    StatementLine line(
+      int daysAgo,
+      String kind,
+      String amount,
+      String due, [
+      List<EntryItem> items = const [],
+    ]) => StatementLine(
+      time: now.subtract(Duration(days: daysAgo)),
+      kind: kind,
+      amount: amount,
+      items: items,
+      enteredBy: 'Pannalal',
+      runningDue: due,
+    );
+    return CustomerStatement(
+      name: 'Meena didi',
+      due: '640.00',
+      limit: '600.00',
+      lines: [
+        line(10, 'opening', '550.00', '550.00'),
+        line(2, 'sale', '90.00', '640.00', const [
+          EntryItem('Water bottle 1 L', '2'),
+          EntryItem('Parle-G', '5'),
+        ]),
+      ],
+    );
+  }
+
   static const shopName = 'Sharma Kirana Store';
 
   /// The bills of today's sample sales that can be saved, by entry id. Dues match the credit list.
