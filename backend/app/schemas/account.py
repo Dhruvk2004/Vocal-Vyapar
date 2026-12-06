@@ -52,6 +52,23 @@ class JoinOut(Strict):
     role: Role = "helper"
 
 
+class CreateShopIn(Strict):
+    model_config = ConfigDict(json_schema_extra={"examples": [{"name": "Gupta General Store"}]})
+
+    name: Annotated[
+        str,
+        StringConstraints(strip_whitespace=True, min_length=1, max_length=40),
+        Field(description="The shop's name, as typed. Spaces at either end are dropped; 1 to 40 characters."),
+    ]
+
+
+class CreateShopOut(Strict):
+    shop_id: str
+    shop_name: str
+    code: str = Field(description="6 capital letters and digits: what helpers type to join. GET /me shows it too.")
+    role: Role = "owner"
+
+
 class TokenIn(Strict):
     model_config = ConfigDict(json_schema_extra={"examples": [{"language": "hi"}]})
 

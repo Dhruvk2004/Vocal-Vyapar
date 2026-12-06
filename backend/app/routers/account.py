@@ -1,7 +1,7 @@
 """Contract 3 routes the app calls (settled 2 Dec, R1–R6) and `POST /devices` (contract 4).
 
-`GET /me`, `PUT /me` and `POST /shops/join` take the signed-in user, who may not have a shop yet. Shop and
-role always come from the membership row (D24).
+`GET /me`, `PUT /me`, `POST /shops` and `POST /shops/join` take the signed-in user, who may not have a shop
+yet. Shop and role always come from the membership row (D24).
 """
 import re
 from datetime import timedelta
@@ -12,11 +12,11 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app import livekit
+from app import livekit, shops
 from app.deps import AppMember, AppUser, SessionDep
 from app.models import Device, JoinAttempt, Membership, Shop, User
 from app.routers._stub import errors
-from app.schemas.account import DeviceIn, JoinIn, JoinOut, Me, NameIn, TokenIn, TokenOut
+from app.schemas.account import CreateShopIn, CreateShopOut, DeviceIn, JoinIn, JoinOut, Me, NameIn, TokenIn, TokenOut
 from app.schemas.common import Ok
 
 router = APIRouter(tags=["account"])
@@ -67,6 +67,34 @@ def set_my_name(body: NameIn, session: SessionDep, user: AppUser):
     user.name = body.name
     session.commit()
     return answer.model_copy(update={"name": body.name})
+
+
+@router.post(
+    "/shops",
+    status_code=201,
+    response_model=CreateShopOut,
+    responses=errors(_401="unauthenticated", _409="already_member"),
+)
+def create_shop(body: CreateShopIn, session: SessionDep, user: AppUser):
+    """Creates a shop with this account as its owner, and answers its join code; GET /me then shows the
+    owner and the code. The shop starts as a copy of the demo shop's customers, products, stock and opening
+    dues, under its own ids, so the demo and other shops are never touched (app/shops.py).
+
+    One account works in one shop (D24): an owner, or a helper of any shop, gets 409. All or nothing: a
+    failure leaves no shop behind.
+    """
+    try:
+        shop = shops.create(session, user_id=user.id, name=body.name)
+        session.commit()
+    except shops.AlreadyMember:
+        raise ALREADY_MEMBER from None
+    except IntegrityError:  # the same account creating, or creating and joining, at once
+        session.rollback()
+        raise ALREADY_MEMBER from None
+    except Exception:
+        session.rollback()
+        raise
+    return CreateShopOut(shop_id=shop.id, shop_name=shop.name, code=shop.code)
 
 
 @router.post(
