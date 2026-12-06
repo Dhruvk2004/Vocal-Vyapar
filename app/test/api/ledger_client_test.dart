@@ -174,6 +174,56 @@ void main() {
     });
   });
 
+  group('POST /shops', () {
+    test('sends the name as JSON and reads the new shop and code', () async {
+      final api = HttpAccountApi(
+        client(
+          (_) async => json({
+            'shop_id': 'shop-1a2b3c4d',
+            'shop_name': 'Gupta General Store',
+            'code': 'H4KP9W',
+            'role': 'owner',
+          }, 201),
+        ),
+      );
+      final made = await api.createShop('Gupta General Store');
+      expect(made.shopId, 'shop-1a2b3c4d');
+      expect(made.shopName, 'Gupta General Store');
+      expect(made.code, 'H4KP9W');
+      final request = sent.single;
+      expect(request.method, 'POST');
+      expect(request.url.path, '/shops');
+      expect(jsonDecode(request.body), {'name': 'Gupta General Store'});
+    });
+
+    test('already_member 409 and a 422 come back as errors', () async {
+      for (final (status, code) in [
+        (409, 'already_member'),
+        (401, 'unauthenticated'),
+      ]) {
+        final api = HttpAccountApi(
+          client((_) async => json({'detail': code}, status)),
+        );
+        await expectLater(api.createShop('X'), _apiError(status, code));
+      }
+      final api = HttpAccountApi(
+        client(
+          (_) async => json({
+            'detail': [
+              {'msg': 'too long'},
+            ],
+          }, 422),
+        ),
+      );
+      await expectLater(
+        api.createShop('X'),
+        throwsA(
+          isA<AccountApiException>().having((e) => e.status, 'status', 422),
+        ),
+      );
+    });
+  });
+
   group('POST /livekit/token', () {
     test('sends only the language and reads url, token and room', () async {
       final api = HttpCallTokenApi(

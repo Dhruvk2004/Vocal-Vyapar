@@ -132,13 +132,14 @@ class FakeAuthService implements AuthService {
 class FakeAccountApi implements AccountApi {
   FakeAccountApi({
     required this.idToken,
-    required this.shops,
+    required Map<String, ({String name, String code})> shops,
     Map<String, ({String shopId, ShopRole role})> members = const {},
     Map<String, String> names = const {},
     this.maxWrongCodes = 5,
     this.latency = Duration.zero,
     this.callerUid,
-  }) : _members = {...members},
+  }) : shops = {...shops},
+       _members = {...members},
        _names = {...names};
 
   /// The demo shop with its owner and one helper. [names] defaults to only the Google account's
@@ -264,6 +265,34 @@ class FakeAccountApi implements AccountApi {
     _names[uid] = trimmed;
     return me();
   }
+
+  @override
+  Future<CreateShopResult> createShop(String name) async {
+    final uid = await _caller();
+    if (_members.containsKey(uid)) {
+      throw const AccountApiException(409, 'already_member');
+    }
+    final trimmed = ShopName.normalize(name);
+    if (!ShopName.isValid(trimmed)) {
+      throw const AccountApiException(422, 'http_422');
+    }
+    final shopId = 'shop-${shops.length + 1}';
+    // Never 0, O, 1 or I, as the server makes them; unique among this fake's shops.
+    var n = shops.length;
+    String code;
+    do {
+      code = List.generate(
+        ShopCode.length,
+        (i) => _codeLetters[(n * 7 + i * 5 + 3) % _codeLetters.length],
+      ).join();
+      n++;
+    } while (shops.values.any((s) => s.code == code));
+    shops[shopId] = (name: trimmed, code: code);
+    _members[uid] = (shopId: shopId, role: ShopRole.owner);
+    return CreateShopResult(shopId: shopId, shopName: trimmed, code: code);
+  }
+
+  static const _codeLetters = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
   @override
   Future<JoinResult> joinShop(String code) async {

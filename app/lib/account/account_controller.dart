@@ -1,6 +1,7 @@
 // Where the account stands, and the screen that goes with it (owner: Dhruv):
-// signed out → sign-in; signed in with no shop → shop code; member with no name yet → "Your name",
-// once; member → the app, with the shop name and role from `GET /me` (D24, contract 3). Every
+// signed out → sign-in; signed in with no shop → "own a shop or work in one?", then create the shop
+// (owner) or enter its code (helper); a new shop → its code to share; member with no name yet →
+// "Your name", once; member → the app, with the shop name and role from `GET /me` (D24, contract 3). Every
 // message the account screens show is here.
 import 'package:flutter/foundation.dart';
 
@@ -15,8 +16,13 @@ enum AccountStatus {
   /// Signed in; asking the Ledger API which shop this account belongs to.
   loadingShop,
 
-  /// Signed in but in no shop yet: a helper enters the owner's code (S02).
+  /// Signed in but in no shop yet: the person says whether they own a shop (and create it) or
+  /// work in one (and enter the owner's code, S02).
   needsShopCode,
+
+  /// The account just created its shop: the code to share with helpers shows once, then the
+  /// app ([AccountController.openShop]). [AccountController.me] is set.
+  shopCreated,
 
   /// In a shop, but the server has no name for this person yet: asked once, then saved with
   /// `PUT /me`. Email accounts carry no name; a Google sign-in normally skips this.
@@ -138,6 +144,50 @@ class AccountController extends ChangeNotifier {
     // The role comes from the server's answer, not from having typed a code.
     await _loadShop();
     return null;
+  }
+
+  static const shopNameRuleMessage =
+      'Enter the shop’s name, up to ${ShopName.maxLength} characters.';
+
+  /// Creates a shop with this account as the owner (`POST /shops`). Returns the message for the
+  /// name field, or null once created (or once another screen took over).
+  Future<String?> createShop(String typed) async {
+    final name = ShopName.normalize(typed);
+    if (!ShopName.isValid(name)) return shopNameRuleMessage;
+    try {
+      await api.createShop(name);
+    } on AccountApiException catch (e) {
+      switch (e.code) {
+        case 'already_member':
+          _set(
+            AccountStatus.refused,
+            notice:
+                'This account already belongs to a shop. One account works in one shop only.',
+          );
+          return null;
+        case 'unauthenticated':
+          await signedOutByServer();
+          return null;
+      }
+      return e.status == 422 ? shopNameRuleMessage : unreachableMessage;
+    }
+    // The role and the code come from the server's own answer.
+    final Me me;
+    try {
+      me = await api.me();
+    } on AccountApiException {
+      // The shop exists; loading it again shows the app, or Retry.
+      await _loadShop();
+      return null;
+    }
+    _set(AccountStatus.shopCreated, me: me);
+    return null;
+  }
+
+  /// From the new shop's code into the app (by way of "Your name" if the server has none).
+  void openShop() {
+    final me = _me;
+    if (_status == AccountStatus.shopCreated && me != null) _enter(me);
   }
 
   /// Saves this person's name (`PUT /me`). Returns the message for the name field, or null once

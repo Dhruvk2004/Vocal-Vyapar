@@ -524,6 +524,100 @@ void main() {
       expect((await api.setName(' Ravi ')).name, 'Ravi');
     });
   });
+
+  group('create a shop (POST /shops)', () {
+    late FakeAuthService auth;
+    late FakeAccountApi api;
+    late AccountController account;
+
+    setUp(() async {
+      auth = FakeAuthService.demo();
+      api = FakeAccountApi.demo(idToken: auth.idToken);
+      account = AccountController(auth: auth, api: api);
+      await account.signUp('gupta@demo.test', 'secret1');
+    });
+
+    test('a bad name never reaches the server', () async {
+      expect(
+        await account.createShop('  '),
+        AccountController.shopNameRuleMessage,
+      );
+      expect(
+        await account.createShop('x' * (ShopName.maxLength + 1)),
+        AccountController.shopNameRuleMessage,
+      );
+      expect(account.status, AccountStatus.needsShopCode);
+      expect(api.shops.length, 1);
+    });
+
+    test('creates, shows the code once, then asks the name', () async {
+      expect(await account.createShop('  Gupta General Store '), isNull);
+      expect(account.status, AccountStatus.shopCreated);
+      expect(account.me!.role, ShopRole.owner);
+      expect(account.me!.shopName, 'Gupta General Store');
+      expect(account.me!.shopCode, isNot(DemoAccounts.shopCode));
+      account.openShop();
+      expect(account.status, AccountStatus.needsName);
+    });
+
+    test('an account already in a shop is refused', () async {
+      await account.createShop('Gupta General Store');
+      account.openShop();
+      expect(await account.createShop('Second Shop'), isNull);
+      expect(account.status, AccountStatus.refused);
+      expect(account.notice, contains('One account works in one shop'));
+    });
+
+    test('no answer keeps the screen with the reason', () async {
+      api.failNext = true;
+      expect(
+        await account.createShop('Gupta General Store'),
+        AccountController.unreachableMessage,
+      );
+      expect(account.status, AccountStatus.needsShopCode);
+    });
+
+    test('a 422 from the server shows the name rule', () async {
+      final strict = AccountController(
+        auth: auth,
+        api: _CreateShopFails(api, const AccountApiException(422, 'http_422')),
+      );
+      expect(
+        await strict.createShop('Gupta General Store'),
+        AccountController.shopNameRuleMessage,
+      );
+    });
+
+    test('two shops get different codes', () async {
+      await account.createShop('Gupta General Store');
+      final first = account.me!.shopCode;
+      await account.signOut();
+      await account.signUp('verma@demo.test', 'secret1');
+      await account.createShop('Verma Kirana');
+      expect(account.me!.shopCode, isNot(first));
+      expect(account.me!.shopCode, isNot(DemoAccounts.shopCode));
+    });
+  });
+}
+
+/// The fake server, except `POST /shops` always fails with [error].
+class _CreateShopFails implements AccountApi {
+  _CreateShopFails(this._api, this.error);
+
+  final AccountApi _api;
+  final AccountApiException error;
+
+  @override
+  Future<Me> me() => _api.me();
+
+  @override
+  Future<JoinResult> joinShop(String code) => _api.joinShop(code);
+
+  @override
+  Future<CreateShopResult> createShop(String name) async => throw error;
+
+  @override
+  Future<Me> setName(String name) => _api.setName(name);
 }
 
 /// The fake server, except `PUT /me` always fails with [error].
@@ -538,6 +632,9 @@ class _AnswersSetName implements AccountApi {
 
   @override
   Future<JoinResult> joinShop(String code) => _api.joinShop(code);
+
+  @override
+  Future<CreateShopResult> createShop(String name) => _api.createShop(name);
 
   @override
   Future<Me> setName(String name) async => throw error;
